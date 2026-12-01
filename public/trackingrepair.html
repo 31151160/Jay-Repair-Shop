@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Jay Repair Shop | Business Tracking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body{background:#f1f5f9}
+    .panel{background:white;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.05)}
+    .field{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px 12px;background:white}
+    .btn{border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn-sm{border-radius:7px;padding:6px 10px;font-weight:700;font-size:12px;cursor:pointer}
+    .navbtn{display:block;width:100%;text-align:left;padding:11px 13px;border-radius:9px;font-weight:600;color:#cbd5e1;cursor:pointer}
+    .navbtn.active,.navbtn:hover{background:#1e293b;color:white}
+    .tablewrap{overflow-x:auto}
+    th,td{padding:11px 12px;text-align:left;border-bottom:1px solid #e2e8f0;font-size:13px;white-space:nowrap}
+    th{color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#f8fafc}
+    .stat{font-size:25px;font-weight:800;color:#0f172a}
+    .view[hidden],.view.hidden{display:none!important}
+
+    .management-menu{position:absolute;z-index:50;top:58px;left:0;width:min(290px,calc(100vw - 2rem));box-shadow:0 18px 45px rgba(15,23,42,.28)}
+    .management-menu.hidden{display:none!important}
+    #menuToggle:focus-visible,#menuClose:focus-visible,.navbtn:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+    .modal-backdrop.hidden{display:none}
+  </style>
+</head>
+<body class="min-h-screen text-slate-800">
+  <header class="bg-slate-950 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3">
+    <div>
+      <p class="text-sky-300 text-xs font-bold tracking-[.2em] uppercase">Jay Repair Shop</p>
+      <h1 class="text-xl sm:text-2xl font-extrabold">Business Tracking System</h1>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span id="syncStatus" class="hidden text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 text-emerald-300">● Live sync</span>
+      <a href="./index.html" class="btn bg-slate-800 hover:bg-slate-700 text-white text-sm">← Main Website</a>
+      <button id="logoutBtn" class="hidden btn bg-red-600 hover:bg-red-500 text-white text-sm">Log out</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 sm:p-6">
+    <section id="loginPanel" class="panel max-w-md mx-auto mt-12 p-7">
+      <div class="text-center mb-6">
+        <div class="text-4xl mb-3">🔐</div>
+        <h2 class="text-2xl font-extrabold">Owner access</h2>
+        <p class="text-sm text-slate-500 mt-2">Enter the owner password to unlock the private tracking system.</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <label class="block text-sm font-semibold">Password
+          <input id="loginPassword" class="field mt-1" type="password" autocomplete="current-password" required placeholder="Owner password">
+        </label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">Unlock Tracking System</button>
+        <p id="loginMessage" class="text-sm text-red-600" role="status"></p>
+      </form>
+      <p class="text-xs text-slate-500 mt-5 border-t pt-4">Password-only access. Your records sync with your Supabase database.</p>
+    </section>
+
+    <section id="appShell" class="hidden relative block">
+      <div class="flex items-center gap-3 mb-4">
+        <button id="menuToggle" type="button" class="btn bg-slate-950 hover:bg-slate-800 text-white flex items-center gap-2" aria-controls="managementMenu" aria-expanded="false" aria-label="Open management menu">
+          <span class="text-2xl leading-none" aria-hidden="true">☰</span>
+          <span>Management</span>
+        </button>
+        <span class="text-sm text-slate-500">Choose a section</span>
+      </div>
+
+      <aside id="managementMenu" class="management-menu hidden bg-slate-950 rounded-2xl p-4 h-fit" aria-label="Management sections">
+        <div class="flex items-center justify-between px-3 mb-3">
+          <p class="text-xs text-slate-400 uppercase tracking-widest font-bold">Management</p>
+          <button id="menuClose" type="button" class="text-slate-300 hover:text-white text-xl leading-none px-2" aria-label="Close management menu">×</button>
+        </div>
+        <nav class="space-y-1" id="sideNav">
+          <button class="navbtn active" data-view="overview">▦ Overview</button>
+          <button class="navbtn" data-view="repairs">🛠 Repair jobs</button>
+          <button class="navbtn" data-view="screens">📱 Screen purchases</button>
+          <button class="navbtn" data-view="suppliers">🚚 Suppliers</button>
+          <button class="navbtn" data-view="technicians">👨‍🔧 Technicians & Admins</button>
+          <button class="navbtn" data-view="tech-payments">💸 Technician & Admin payouts</button>
+          <button class="navbtn" data-view="finance">💰 Revenue & expenses</button>
+          <button class="navbtn" data-view="warranty">🛡 Warranty claims</button>
+          <button class="navbtn" data-view="bookings">📅 Customer bookings</button>
+        </nav>
+        <div class="mt-6 border-t border-slate-800 pt-4 text-xs text-slate-400">Private owner workspace</div>
+      </aside>
+
+      <div class="min-w-0">
+        <div id="notice" class="hidden mb-4 rounded-xl p-3 text-sm font-medium" role="alert"></div>
+
+        <!-- OVERVIEW -->
+        <section id="view-overview" class="view space-y-5" aria-hidden="false">
+          <div class="flex flex-wrap justify-between items-end gap-3">
+            <div><p class="text-sky-700 text-xs font-bold uppercase tracking-widest">Business intelligence</p><h2 class="text-3xl font-extrabold">Overview</h2><p class="text-slate-500 text-sm mt-1">A live snapshot of your repair shop records.</p></div>
+            <button id="refreshBtn" onclick="refreshAll()" class="btn bg-slate-900 text-white hover:bg-slate-700">↻ Refresh data</button>
+          </div>
+
+          <div class="panel p-4 bg-slate-900 text-white flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-bold text-base flex items-center gap-2">📊 Overview Period Filter</h3>
+              <p class="text-xs text-slate-400">Filter Overview totals by specific Month, Year, or All Time.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-slate-900">
+              <select id="overviewFilterType" class="field !w-auto !py-1.5 text-xs font-semibold">
+                <option value="all">All Time</option>
+                <option value="month" selected>Monthly</option>
+                <option value="year">Yearly</option>
+              </select>
+              <input id="overviewFilterMonth" class="field !w-auto !py-1.5 text-xs font-semibold" type="month">
+              <select id="overviewFilterYear" class="field !w-auto !py-1.5 text-xs font-semibold hidden"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="panel p-5"><p class="text-xs text-slate-500 font-semibold">Repair tickets</p><p id="kpiRepairs" class="stat mt-2">—</p></div>
+            <div class="panel p-5"><p class="text-xs text-slate-500 font-semibold">Registered staff</p><p id="kpiTechs" class="stat mt-2">—</p></div>
+            <div class="panel p-5"><p class="text-xs text-slate-500 font-semibold">Revenue recorded</p><p id="kpiRevenue" class="stat mt-2">—</p></div>
+            <div class="panel p-5"><p class="text-xs text-slate-500 font-semibold">Expenses recorded</p><p id="kpiExpenses" class="stat mt-2">—</p></div>
+          </div>
+          <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div class="panel p-5"><p class="text-xs text-slate-500 font-semibold">Current recorded profit</p><p id="overviewProfit" class="stat mt-2">—</p><p class="text-xs text-slate-500 mt-1">Revenue minus recorded expenses / costs</p></div>
+            <div class="panel p-5 sm:col-span-1 xl:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs text-slate-500 font-semibold">Profit compared with last month</p><p id="profitComparison" class="text-lg font-extrabold mt-1">Calculating…</p></div><span id="profitComparisonBadge" class="rounded-full px-3 py-1 text-xs font-bold bg-slate-100 text-slate-700">Month-on-month</span></div>
+              <p id="profitComparisonDetail" class="text-sm text-slate-500 mt-2">Comparing the current month with the previous calendar month.</p>
+            </div>
+          </div>
+          <div class="grid xl:grid-cols-2 gap-5">
+            <div class="panel p-5">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-extrabold text-lg">Technicians available now</h3>
+                <span id="availableTechCount" class="text-xs rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 font-bold">0 available</span>
+              </div>
+              <div id="availableTechnicians" class="text-sm text-slate-500">Loading…</div>
+            </div>
+            <div class="panel p-5">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-extrabold text-lg">System administrators</h3>
+                <span id="availableAdminCount" class="text-xs rounded-full bg-sky-100 text-sky-800 px-3 py-1 font-bold">0 registered</span>
+              </div>
+              <div id="registeredAdministrators" class="text-sm text-slate-500">Loading…</div>
+            </div>
+          </div>
+          <div class="grid xl:grid-cols-2 gap-5">
+            <div class="panel p-5"><h3 class="font-extrabold text-lg mb-3">Recent repair tickets</h3><div id="recentRepairs" class="text-sm text-slate-500">Loading…</div></div>
+            <div class="panel p-5"><h3 class="font-extrabold text-lg mb-3">Quick business notes</h3><ul class="text-sm text-slate-600 space-y-2 list-disc pl-5"><li>Profit = Customer paid − Parts/screen used. On successful (<b>Complete</b>) repairs, technician gets <b>25% of profit</b> and assigning Admin gets <b>10% of profit</b>.</li><li>Record each screen purchase with quality stars & price evaluation.</li><li>Designate one single CEO and one single CFO (one title per person).</li><li>Log warranty claims and customer repair progress.</li></ul></div>
+          </div>
+        </section>
+
+        <!-- REPAIRS -->
+        <section id="view-repairs" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Repair jobs & technician assignments</h2><p class="text-sm text-slate-500">Manage repair tickets saved in your Supabase database. Marking a ticket <b>Complete</b> unlocks the 25% technician and 10% assigner Admin payouts from repair profit.</p></div>
+          <div class="panel p-5">
+            <h3 class="font-bold mb-3">Add repair ticket</h3>
+            <form id="ticketForm" class="grid md:grid-cols-2 gap-3">
+              <input class="field" name="ticket_id" required placeholder="Ticket ID (e.g. Seabela 2313)">
+              <input class="field" name="phone" placeholder="Customer phone">
+              <input class="field" name="device" placeholder="Device / model">
+              <select class="field" name="status"><option>Received</option><option>In Progress</option><option>Waiting for Parts</option><option>Complete</option></select>
+              <input class="field md:col-span-2" name="details" placeholder="Repair details">
+              <button class="btn bg-sky-600 text-white md:col-span-2" type="submit">Save repair ticket</button>
+            </form>
+          </div>
+          <div class="panel p-5">
+            <h3 class="font-bold mb-3">Assign technician</h3>
+            <form id="jobForm" class="grid md:grid-cols-3 gap-3">
+              <input class="field" name="ticket_id" required placeholder="Existing Ticket ID">
+              <select class="field" name="technician_id" id="jobTechnician" required><option value="">Choose technician</option></select>
+              <select class="field" name="assigned_by_id" id="jobAssignerAdmin"><option value="">Assigning Admin (10% of profit on success)</option></select>
+              <input class="field md:col-span-2" name="work_note" placeholder="Work / task note">
+              <button class="btn bg-sky-600 text-white" type="submit">Save technician assignment</button>
+            </form>
+          </div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Ticket ID</th><th>Customer phone</th><th>Device</th><th>Status</th><th>Details</th><th>Actions</th></tr></thead><tbody id="repairRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></div>
+          <div class="panel p-5"><h3 class="font-bold mb-2">Technician assignments</h3><div class="tablewrap"><table class="w-full"><thead><tr><th>Ticket</th><th>Technician</th><th>Assigned by (Admin)</th><th>Work note</th><th>Date assigned</th><th>Actions</th></tr></thead><tbody id="jobRows"></tbody></table></div></div>
+        </section>
+
+        <!-- SCREENS -->
+        <section id="view-screens" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Screen purchases</h2><p class="text-sm text-slate-500">Track replacement screens, quality ratings, price levels, quantities and supplier references.</p></div>
+          <div class="panel p-5"><form id="screenForm" class="grid md:grid-cols-2 gap-3">
+            <input class="field" name="screen_model" required placeholder="Screen model / compatible device">
+            <select class="field" name="brand_condition" required><option value="Brand new">Brand new</option><option value="Not brand new">Not brand new</option></select>
+            <select class="field" name="supplier_id" id="screenSupplier"><option value="">Supplier (optional)</option></select>
+            <input class="field" name="quantity" type="number" min="1" required placeholder="Quantity">
+            <input class="field" name="unit_cost" type="number" min="0" step=".01" required placeholder="Unit cost (R)">
+            <input class="field" name="purchase_date" type="date" required>
+
+            <select class="field" name="quality_rating" required>
+              <option value="5">⭐⭐⭐⭐⭐ Excellent quality</option>
+              <option value="4">⭐⭐⭐⭐ Good quality</option>
+              <option value="3">⭐⭐⭐ Average quality</option>
+              <option value="2">⭐⭐ Low quality</option>
+              <option value="1">⭐ Poor quality</option>
+            </select>
+
+            <select class="field" name="price_rating" required>
+              <option value="Cheap">💰 Cheap</option>
+              <option value="Fair price" selected>⚖️ Fair price</option>
+              <option value="Expensive">💸 Expensive</option>
+              <option value="Overpriced">🚨 Overpriced</option>
+            </select>
+
+            <input class="field md:col-span-2" name="reference" placeholder="Invoice / order reference">
+            <button class="btn bg-sky-600 text-white md:col-span-2" type="submit">Add screen purchase</button>
+          </form></div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Date</th><th>Screen</th><th>Condition</th><th>Quality & Price</th><th>Supplier</th><th>Qty</th><th>Unit cost</th><th>Total</th><th>Stock status</th><th>Reference</th><th>Actions</th></tr></thead><tbody id="screenRows"></tbody></table></div></div>
+        </section>
+
+        <!-- SUPPLIERS -->
+        <section id="view-suppliers" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Suppliers</h2><p class="text-sm text-slate-500">Keep supplier contacts, screen counts, quality stars, and price ratings in one place.</p></div>
+          <div class="panel p-5"><form id="supplierForm" class="grid md:grid-cols-2 gap-3">
+            <input class="field" name="name" required placeholder="Supplier / company name">
+            <input class="field" name="business_name" placeholder="Business / trading name (optional)">
+            <input class="field" name="contact_person" placeholder="Contact person">
+            <input class="field" name="phone" placeholder="Phone number">
+            <input class="field" name="email" type="email" placeholder="Email address">
+            <input class="field" name="location" placeholder="Business location (town, province or address)">
+            <input class="field" name="website" type="url" placeholder="Website link (https://...)">
+            <input class="field md:col-span-2" name="notes" placeholder="Products supplied / notes">
+            <button class="btn bg-sky-600 text-white md:col-span-2" type="submit">Add supplier</button>
+          </form></div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Supplier</th><th>Business name</th><th>Screens from supplier</th><th>Location</th><th>Website</th><th>Contact</th><th>Phone</th><th>Email</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="supplierRows"></tbody></table></div></div>
+        </section>
+
+        <!-- TECHNICIANS & ADMINS -->
+        <section id="view-technicians" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Registered Staff (Technicians & Administrators)</h2><p class="text-sm text-slate-500">Register staff members (Technician or Admin) and assign at most one executive title (CEO or CFO) per person.</p></div>
+          <div class="panel p-5"><form id="technicianForm" class="grid md:grid-cols-2 gap-3">
+            <input class="field" name="full_name" required placeholder="Staff full name">
+            <input class="field" name="phone" placeholder="Phone number">
+            <input class="field" name="specialty" placeholder="Specialty (e.g. iPhone screens / Shop Admin)">
+            <select class="field" name="active"><option value="true">Active</option><option value="false">Inactive</option></select>
+            <label class="block text-xs font-bold text-slate-600">Role
+              <select id="addStaffRole" class="field mt-1 font-normal" name="role" required>
+                <option value="Technician">Technician</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </label>
+            <div class="flex flex-col justify-center gap-2 mt-2 bg-slate-50 p-3 rounded-lg border">
+              <span class="text-xs font-bold text-slate-700">Executive Title (1 title per person · 1 CEO & 1 CFO company-wide):</span>
+              <div class="flex flex-wrap items-center gap-4 text-xs font-medium">
+                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="none" checked class="text-sky-600"> None (Standard)</label>
+                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="ceo" class="text-sky-600"> 👑 CEO</label>
+                <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="cfo" class="text-sky-600"> 💎 CFO</label>
+              </div>
+            </div>
+            <button class="btn bg-sky-600 text-white md:col-span-2" type="submit">Add staff member</button>
+          </form></div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Staff name</th><th>Role</th><th>Executive Title</th><th>Specialty</th><th>Phone</th><th>Jobs assigned</th><th>Earnings per job</th><th>Total earned</th><th>Active</th><th>Actions</th></tr></thead><tbody id="technicianRows"></tbody></table></div></div>
+        </section>
+
+        <!-- TECHNICIAN & ADMIN COMMISSIONS / PAYMENTS -->
+        <section id="view-tech-payments" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div>
+            <h2 class="text-2xl font-extrabold">Technician & Admin payments</h2>
+            <p class="text-sm text-slate-500"><b>Profit = Amount paid by customer − Parts/screen used.</b> When a repair is successful (<b>Complete</b>), the assigned technician earns <b>25% of the profit</b> and the assigning Admin earns <b>10% of the profit</b> into their pocket. Unsuccessful/incomplete repairs pay nothing until successful.</p>
+          </div>
+          <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-3">
+            <div class="panel p-4"><p class="text-xs text-slate-500">Total earned (25% + 10% of profit)</p><p id="techTotalEarned" class="stat">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Tech share (25% of profit)</p><p id="techShareTotal" class="stat text-sky-700">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Admin pocket (10% of profit)</p><p id="adminPocketTotal" class="stat text-purple-700">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Outstanding payouts</p><p id="techOutstanding" class="stat text-amber-700">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Paid out</p><p id="techTotalPaid" class="stat text-emerald-700">R0.00</p></div>
+          </div>
+          <div class="panel p-5">
+            <h3 class="font-bold mb-3">➕ Record a repair for payout tracking (calculated from Repair Profit: Paid − Parts)</h3>
+            <form id="commissionForm" class="grid md:grid-cols-2 gap-3">
+              <label class="text-sm font-semibold">Repair ticket
+                <select class="field mt-1" name="ticket_id" id="commissionTicket" required><option value="">Choose repair ticket</option></select>
+              </label>
+              <label class="text-sm font-semibold">Assigned technician (25% of profit on success)
+                <select class="field mt-1" name="technician_id" id="commissionTechnician" required><option value="">Choose technician</option></select>
+              </label>
+              <label class="text-sm font-semibold">Assigner Admin (10% of profit pocket on success)
+                <select class="field mt-1" name="assigner_admin_id" id="commissionAssignerAdmin"><option value="">Choose assigning Admin (optional)</option></select>
+              </label>
+              <label class="text-sm font-semibold">Repair outcome / status
+                <select class="field mt-1" name="repair_outcome" id="commissionOutcome">
+                  <option value="Complete">Successful (Complete — eligible for 25% / 10% of profit)</option>
+                  <option value="In Progress">In Progress (R0.00 until successful)</option>
+                  <option value="Waiting for Parts">Waiting for Parts (R0.00 until successful)</option>
+                  <option value="Received">Received (R0.00 until successful)</option>
+                  <option value="Unsuccessful">Unsuccessful / Failed (R0.00 payout)</option>
+                </select>
+              </label>
+              <label class="text-sm font-semibold">Amount paid by customer (R)
+                <input class="field mt-1" id="commissionAmount" name="repair_amount" type="number" min="0.01" step=".01" required placeholder="e.g. 850">
+              </label>
+              <label class="text-sm font-semibold">Parts / screen cost used (R)
+                <input class="field mt-1" id="commissionPartsCost" name="parts_cost" type="number" min="0" step=".01" value="0" placeholder="e.g. 250">
+              </label>
+              <label class="text-sm font-semibold md:col-span-2">Repair completion date
+                <input class="field mt-1" id="commissionDate" name="repair_date" type="date" required>
+              </label>
+              <div class="md:col-span-2 rounded-lg bg-slate-50 border p-4 grid sm:grid-cols-4 gap-3 items-center">
+                <div>
+                  <span class="text-xs font-bold text-slate-500 block">Repair profit (Paid − Parts)</span>
+                  <strong id="commissionProfitPreview" class="text-lg text-slate-900">R0.00</strong>
+                </div>
+                <div>
+                  <span class="text-xs font-bold text-slate-500 block">Technician share (25% of profit)</span>
+                  <strong id="commissionTechPreview" class="text-lg text-sky-700">R0.00</strong>
+                </div>
+                <div>
+                  <span class="text-xs font-bold text-slate-500 block">Assigner Admin pocket (10% of profit)</span>
+                  <strong id="commissionAdminPreview" class="text-lg text-purple-700">R0.00</strong>
+                </div>
+                <div class="sm:text-right">
+                  <span class="text-xs font-bold text-slate-500 block">Total payout (35% of profit)</span>
+                  <strong id="commissionPreview" class="text-xl text-emerald-700">R0.00</strong>
+                </div>
+              </div>
+              <button class="btn bg-sky-600 hover:bg-sky-500 text-white md:col-span-2" type="submit">Save repair payout record</button>
+            </form>
+            <p class="text-xs text-slate-500 mt-3">25% of profit goes to the assigned technician and 10% of profit goes to the assigning Admin's pocket only when the repair is successful.</p>
+          </div>
+          <div class="panel p-5 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div><h3 class="font-bold">Monthly and yearly payment report</h3><p class="text-xs text-slate-500">Choose a period to see earned, paid and outstanding balances calculated from repair profit.</p></div>
+              <div class="flex flex-wrap gap-2">
+                <select id="commissionPeriodType" class="field"><option value="month">Monthly</option><option value="year">Yearly</option></select>
+                <input id="commissionPeriod" class="field" type="month">
+                <select id="commissionYear" class="field hidden"><option value="">Select year</option></select>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div class="bg-slate-50 rounded-lg p-3"><p class="text-xs text-slate-500">Earned in period</p><p id="periodEarned" class="text-xl font-extrabold">R0.00</p></div>
+              <div class="bg-slate-50 rounded-lg p-3"><p class="text-xs text-slate-500">Paid in period</p><p id="periodPaid" class="text-xl font-extrabold">R0.00</p></div>
+              <div class="bg-slate-50 rounded-lg p-3"><p class="text-xs text-slate-500">Still owed</p><p id="periodOwed" class="text-xl font-extrabold text-amber-700">R0.00</p></div>
+            </div>
+            <div class="tablewrap"><table class="w-full"><thead><tr><th>Staff member</th><th>Role</th><th>Successful repairs</th><th>Earned (25% / 10% of profit)</th><th>Paid</th><th>Outstanding</th></tr></thead><tbody id="commissionSummaryRows"></tbody></table></div>
+          </div>
+          <div class="panel p-5">
+            <h3 class="font-bold mb-3">Commission and payout history</h3>
+            <div class="tablewrap"><table class="w-full"><thead><tr><th>Date</th><th>Ticket</th><th>Repair status</th><th>Technician (25%)</th><th>Assigner Admin (10%)</th><th>Customer paid</th><th>Parts cost</th><th>Profit</th><th>Tech 25%</th><th>Admin 10%</th><th>Status</th><th>Action</th></tr></thead><tbody id="commissionRows"></tbody></table></div>
+          </div>
+        </section>
+
+        <!-- FINANCE / REVENUE & EXPENSES -->
+        <section id="view-finance" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Revenue & profit tracking</h2><p class="text-sm text-slate-500">Record device repair sales by selecting the device type, entering cost price, and money charged to calculate profit automatically.</p></div>
+          <div class="panel p-5">
+            <h3 class="font-bold mb-3">➕ Record repair sale / job financial</h3>
+            <form id="financeForm" class="grid md:grid-cols-2 gap-3">
+              <select class="field" name="device_type" required>
+                <option value="">Select device type</option>
+                <option value="Phone">📱 Phone</option>
+                <option value="Laptop">💻 Laptop</option>
+                <option value="Computer">🖥 Computer</option>
+              </select>
+              <input class="field" name="entry_date" type="date" required>
+              <input id="finCostPrice" class="field" name="cost_price" type="number" min="0" step=".01" required placeholder="Cost price / parts cost (R)">
+              <input id="finChargePrice" class="field" name="charged_price" type="number" min="0" step=".01" required placeholder="Money charged to customer (R)">
+              <div class="md:col-span-2 bg-slate-50 p-3 rounded-lg flex items-center justify-between border">
+                <span class="text-xs font-bold text-slate-600">Calculated profit:</span>
+                <span id="finCalcProfit" class="text-lg font-extrabold text-emerald-600">R0.00</span>
+              </div>
+              <input class="field md:col-span-2" name="description" placeholder="Notes / model details (optional)">
+              <button class="btn bg-sky-600 hover:bg-sky-500 text-white md:col-span-2" type="submit">💾 Save repair revenue & profit</button>
+            </form>
+          </div>
+
+          <div class="panel p-4 bg-slate-900 text-white flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-bold text-base flex items-center gap-2">📅 Select Financial Filter Period</h3>
+              <p class="text-xs text-slate-400">View sales, revenue, cost, and net profit for a chosen month or year.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-slate-900">
+              <select id="financeFilterType" class="field !w-auto !py-1.5 text-xs font-semibold">
+                <option value="all">All Time</option>
+                <option value="month" selected>Monthly</option>
+                <option value="year">Yearly</option>
+              </select>
+              <input id="financeFilterMonth" class="field !w-auto !py-1.5 text-xs font-semibold" type="month">
+              <select id="financeFilterYear" class="field !w-auto !py-1.5 text-xs font-semibold hidden"></select>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-3">
+            <div class="panel p-4"><p class="text-xs text-slate-500">Total customer revenue</p><p id="financeIncome" class="stat">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Total parts/device cost</p><p id="financeExpense" class="stat">R0.00</p></div>
+            <div class="panel p-4"><p class="text-xs text-slate-500">Total net profit</p><p id="financeNet" class="stat text-emerald-600">R0.00</p></div>
+          </div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Date</th><th>Device type</th><th>Cost price</th><th>Charged customer</th><th>Profit</th><th>Description</th><th>Actions</th></tr></thead><tbody id="financeRows"></tbody></table></div></div>
+        </section>
+
+        <!-- WARRANTY -->
+        <section id="view-warranty" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div><h2 class="text-2xl font-extrabold">Warranty claims</h2><p class="text-sm text-slate-500">Log claims for repaired or sold devices and track their status.</p></div>
+          <div class="panel p-5"><form id="warrantyForm" class="grid md:grid-cols-2 gap-3">
+            <input class="field" name="customer_name" required placeholder="Customer name">
+            <input class="field" name="phone" required placeholder="Customer phone">
+            <input class="field" name="device" required placeholder="Device / model">
+            <input class="field" name="claim_date" type="date" required>
+            <input class="field" name="ticket_id" placeholder="Related Ticket ID (optional)">
+            <select class="field" name="status"><option>New</option><option>Under Review</option><option>Approved</option><option>Rejected</option><option>Resolved</option></select>
+            <textarea class="field md:col-span-2" name="issue" required placeholder="Describe the warranty issue"></textarea>
+            <button class="btn bg-sky-600 text-white md:col-span-2" type="submit">Add warranty claim</button>
+          </form></div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Date</th><th>Customer</th><th>Phone</th><th>Device</th><th>Ticket</th><th>Status</th><th>Issue</th><th>Actions</th></tr></thead><tbody id="warrantyRows"></tbody></table></div></div>
+        </section>
+
+        <!-- BOOKINGS -->
+        <section id="view-bookings" hidden aria-hidden="true" class="view hidden space-y-4">
+          <div class="flex flex-wrap justify-between items-end gap-3">
+            <div><h2 class="text-2xl font-extrabold">Customer bookings</h2><p class="text-sm text-slate-500">Synced with Supabase tickets/bookings in real time.</p></div>
+            <div class="flex gap-2">
+              <select id="bookingStatusFilter" class="field w-auto">
+                <option value="ALL">All statuses</option>
+                <option value="Received">Received</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Waiting for Parts">Waiting for Parts</option>
+                <option value="Complete">Complete</option>
+              </select>
+            </div>
+          </div>
+          <div class="panel p-5"><div class="tablewrap"><table class="w-full"><thead><tr><th>Ticket ID</th><th>Phone</th><th>Device</th><th>Status</th><th>Details</th><th>Created</th><th>Actions</th></tr></thead><tbody id="bookingRows"></tbody></table></div></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- SUPPLIER SCREENS BREAKDOWN MODAL -->
+  <div id="supplierScreensModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 p-4 overflow-y-auto">
+    <div class="max-w-4xl mx-auto mt-10 rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <h3 id="supplierScreensTitle" class="text-xl font-extrabold">📱 Supplier screens</h3>
+          <p id="supplierScreensSubtitle" class="text-sm text-slate-500"></p>
+        </div>
+        <button id="closeSupplierScreensBtn" type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800">✕ Close</button>
+      </div>
+      <div class="grid sm:grid-cols-3 gap-3">
+        <div class="rounded-xl bg-slate-50 p-3 border"><p class="text-xs text-slate-500">Total screens received</p><strong id="supplierScreensTotalQty" class="text-xl">0</strong></div>
+        <div class="rounded-xl bg-amber-50 p-3 border border-amber-100"><p class="text-xs text-amber-800">Average quality rating</p><strong id="supplierScreensAvgStars" class="text-xl text-amber-900">—</strong></div>
+        <div class="rounded-xl bg-sky-50 p-3 border border-sky-100"><p class="text-xs text-sky-800">Typical price rating</p><strong id="supplierScreensPriceSummary" class="text-xl text-sky-900">—</strong></div>
+      </div>
+      <div class="tablewrap">
+        <table class="w-full">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Screen type / model</th>
+              <th>Condition</th>
+              <th>Quality stars</th>
+              <th>Price rating</th>
+              <th>Qty</th>
+              <th>Unit cost</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="supplierScreensRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT RECORD MODAL -->
+  <div id="editModal" class="modal-backdrop hidden fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50">
+    <div class="panel max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="editModalTitle" class="text-lg font-extrabold">✏️ Edit record</h3>
+        <button id="closeEditModalBtn" type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800">✕ Close</button>
+      </div>
+      <form id="editModalForm" class="space-y-3"></form>
+    </div>
+  </div>
+
+  <div id="screenUnitsModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 p-4 overflow-y-auto">
+    <div class="max-w-3xl mx-auto mt-10 rounded-2xl bg-white p-5 shadow-2xl">
+      <div class="flex items-center justify-between gap-3 border-b pb-3 mb-4">
+        <div><h3 class="text-lg font-extrabold">📱 Individual screen stock</h3><p id="screenUnitsSubtitle" class="text-sm text-slate-500"></p></div>
+        <button id="closeScreenUnitsBtn" type="button" class="btn-sm bg-slate-200 text-slate-800">✕ Close</button>
+      </div>
+      <div class="grid sm:grid-cols-3 gap-3 mb-4">
+        <div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Total screens</p><strong id="screenUnitsTotal" class="text-xl">0</strong></div>
+        <div class="rounded-xl bg-emerald-50 p-3"><p class="text-xs text-emerald-700">Not used / in stock</p><strong id="screenUnitsAvailable" class="text-xl text-emerald-800">0</strong></div>
+        <div class="rounded-xl bg-amber-50 p-3"><p class="text-xs text-amber-700">Used / installed</p><strong id="screenUnitsUsed" class="text-xl text-amber-800">0</strong></div>
+      </div>
+      <div class="tablewrap"><table class="w-full"><thead><tr><th>Physical screen</th><th>Current status</th><th>Change status</th></tr></thead><tbody id="screenUnitRows"></tbody></table></div>
+      <p class="text-xs text-slate-500 mt-3">Each row represents one physical screen. Updating one screen will not change the status of the other screens in the same purchase.</p>
+    </div>
+  </div>
+
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+  const OWNER_PASSWORD = '$20Billion';
+  const SUPABASE_URL = 'https://oqenkywwzxplblpwdshe.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_MA3VYpUG-MUa_1jEiTcZTg_zNz8hNIk';
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const $ = id => document.getElementById(id);
+
+  const isoToday = () => new Date().toISOString().slice(0, 10);
+
+  function setDefaultDates(root = document) {
+    const todayStr = isoToday();
+    root.querySelectorAll('input[type="date"]').forEach(input => {
+      if (!input.value) input.value = todayStr;
+    });
+  }
+
+  let realtimeChannel = null;
+  let refreshTimer = null;
+
+  let cache = {
+    tickets: [],
+    suppliers: [],
+    screens: [],
+    screenUnits: [],
+    technicians: [],
+    jobs: [],
+    finance: [],
+    warranty: [],
+    commissions: []
+  };
+
+  const money = n => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(Number(n || 0));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+
+  function getTechRole(tech) {
+    return tech?.role === 'Admin' ? 'Admin' : 'Technician';
+  }
+
+  function isAssignableTechnician(tech) {
+    return getTechRole(tech) !== 'Admin';
+  }
+
+  function isAdminStaff(tech) {
+    return getTechRole(tech) === 'Admin';
+  }
+
+  function parseJobNote(rawNote) {
+    const str = String(rawNote || '');
+    const match = str.match(/^\[AssignerID:([^\]]+)\]\s*(.*)$/);
+    if (match) {
+      return { assignerId: match[1], cleanNote: match[2] };
+    }
+    return { assignerId: '', cleanNote: str };
+  }
+
+  function encodeJobNote(assignerId, cleanNote) {
+    const note = String(cleanNote || '').trim();
+    return assignerId ? `[AssignerID:${assignerId}] ${note}` : note;
+  }
+
+  function isRepairSuccessful(statusOrOutcome) {
+    const val = String(statusOrOutcome || '').trim().toLowerCase();
+    return val === 'complete' || val === 'completed' || val === 'successful' || val === 'success';
+  }
+
+  function getTicketForCommission(comm) {
+    return cache.tickets.find(t => String(t.ticket_id) === String(comm.ticket_id));
+  }
+
+  function resolveCommissionOutcome(comm) {
+    const ticket = getTicketForCommission(comm);
+    const stored = String(comm.payment_note || '').trim();
+    const partsMatch = stored.match(/\[Parts:(-?\d+(?:\.\d+)?)\]/);
+    const partsCost = partsMatch ? Number(partsMatch[1]) : 0;
+    const cleanOutcome = stored.replace(/\s*\[Parts:-?\d+(?:\.\d+)?\]/, '').trim();
+
+    if (ticket) {
+      return {
+        label: ticket.status || 'Received',
+        successful: isRepairSuccessful(ticket.status),
+        partsCost
+      };
+    }
+    if (cleanOutcome) {
+      return {
+        label: cleanOutcome,
+        successful: isRepairSuccessful(cleanOutcome),
+        partsCost
+      };
+    }
+    return {
+      label: Number(comm.commission_amount || 0) > 0 ? 'Complete' : 'Pending',
+      successful: Number(comm.commission_amount || 0) > 0,
+      partsCost
+    };
+  }
+
+  function getCommissionSplit(comm) {
+    const paidAmount = Number(comm.repair_amount || 0);
+    const { successful, label, partsCost } = resolveCommissionOutcome(comm);
+    const profit = Math.max(0, Number((paidAmount - partsCost).toFixed(2)));
+
+    if (!successful) {
+      return {
+        paidAmount,
+        partsCost,
+        profit,
+        techShare: 0,
+        adminShare: 0,
+        totalShare: 0,
+        successful: false,
+        statusLabel: label
+      };
+    }
+    const techShare = Number((profit * 0.25).toFixed(2));
+    const adminShare = comm.assigner_admin_id ? Number((profit * 0.10).toFixed(2)) : 0;
+    return {
+      paidAmount,
+      partsCost,
+      profit,
+      techShare,
+      adminShare,
+      totalShare: Number((techShare + adminShare).toFixed(2)),
+      successful: true,
+      statusLabel: label
+    };
+  }
+
+  function priceBadgeClass(priceTag) {
+    if (priceTag === 'Cheap') return 'text-emerald-700 bg-emerald-50';
+    if (priceTag === 'Expensive') return 'text-amber-700 bg-amber-50';
+    if (priceTag === 'Overpriced') return 'text-red-700 bg-red-50';
+    return 'text-sky-700 bg-sky-50';
+  }
+
+  function formatStars(rating) {
+    const clamped = Math.max(1, Math.min(5, Number(rating || 5)));
+    return '⭐'.repeat(clamped) + ` (${clamped}/5)`;
+  }
+
+  async function clearOtherExecutives(targetTechId, field) {
+    const query = supabase.from('technicians').update({ [field]: false });
+    const { error } = targetTechId !== null && targetTechId !== undefined
+      ? await query.neq('id', targetTechId)
+      : await query;
+    return error || null;
+  }
+
+  async function saveTechnicianWithRole(payload, id = null) {
+    const normalized = {
+      full_name: payload.full_name,
+      phone: payload.phone,
+      specialty: payload.specialty,
+      role: payload.role === 'Admin' ? 'Admin' : 'Technician',
+      is_ceo: Boolean(payload.is_ceo),
+      is_cfo: Boolean(payload.is_cfo),
+      active: Boolean(payload.active)
+    };
+    if (normalized.is_ceo && normalized.is_cfo) {
+      normalized.is_cfo = false;
+    }
+
+    if (normalized.is_ceo) {
+      const clearErr = await clearOtherExecutives(id, 'is_ceo');
+      if (clearErr) return { error: clearErr };
+    }
+    if (normalized.is_cfo) {
+      const clearErr = await clearOtherExecutives(id, 'is_cfo');
+      if (clearErr) return { error: clearErr };
+    }
+
+    const { data, error } = id
+      ? await supabase.from('technicians').update(normalized).eq('id', id).select().single()
+      : await supabase.from('technicians').insert(normalized).select().single();
+
+    if (error) {
+      if (/column/i.test(error.message) && (/role|is_ceo|is_cfo/i.test(error.message))) {
+        return {
+          error: {
+            message: `${error.message} — Run in Supabase SQL Editor: ALTER TABLE public.technicians ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Technician', ADD COLUMN IF NOT EXISTS is_ceo boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS is_cfo boolean NOT NULL DEFAULT false;`
+          }
+        };
+      }
+      return { error };
+    }
+
+    return { error: null, record: data };
+  }
+
+  function notice(message, bad = false) {
+    const el = $('notice');
+    el.textContent = message;
+    el.className = 'mb-4 rounded-xl p-3 text-sm font-medium ' + (bad ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
+    el.classList.remove('hidden');
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function rows(id, html) {
+    $(id).innerHTML = html || '<tr><td colspan="12" class="text-slate-400">No records yet.</td></tr>';
+  }
+
+  function updateProfitCalc() {
+    const cost = Number($('finCostPrice')?.value || 0);
+    const charged = Number($('finChargePrice')?.value || 0);
+    const profit = charged - cost;
+    if ($('finCalcProfit')) {
+      $('finCalcProfit').textContent = money(profit);
+      $('finCalcProfit').className = 'text-lg font-extrabold ' + (profit >= 0 ? 'text-emerald-600' : 'text-red-600');
+    }
+  }
+
+  $('finCostPrice')?.addEventListener('input', updateProfitCalc);
+  $('finChargePrice')?.addEventListener('input', updateProfitCalc);
+
+  function updateCommissionPreview() {
+    const paidAmount = Number($('commissionAmount')?.value || 0);
+    const partsCost = Number($('commissionPartsCost')?.value || 0);
+    const profit = Math.max(0, paidAmount - partsCost);
+    const outcome = $('commissionOutcome')?.value || 'Complete';
+    const hasAssigner = Boolean($('commissionAssignerAdmin')?.value);
+    const eligible = isRepairSuccessful(outcome);
+
+    const tech25 = eligible ? profit * 0.25 : 0;
+    const admin10 = (eligible && hasAssigner) ? profit * 0.10 : 0;
+    const total = tech25 + admin10;
+
+    if ($('commissionProfitPreview')) $('commissionProfitPreview').textContent = money(profit);
+    if ($('commissionTechPreview')) $('commissionTechPreview').textContent = money(tech25);
+    if ($('commissionAdminPreview')) $('commissionAdminPreview').textContent = money(admin10);
+    if ($('commissionPreview')) $('commissionPreview').textContent = money(total);
+  }
+  $('commissionAmount')?.addEventListener('input', updateCommissionPreview);
+  $('commissionPartsCost')?.addEventListener('input', updateCommissionPreview);
+  $('commissionOutcome')?.addEventListener('change', updateCommissionPreview);
+  $('commissionAssignerAdmin')?.addEventListener('change', updateCommissionPreview);
+
+  function scheduleRealtimeRefresh() {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshAll();
+    }, 150);
+  }
+
+  function subscribeRealtime() {
+    if (realtimeChannel) return;
+    const tables = [
+      'tickets',
+      'suppliers',
+      'screen_purchases',
+      'screen_purchase_units',
+      'technicians',
+      'technician_jobs',
+      'finance_entries',
+      'warranty_claims',
+      'technician_commissions'
+    ];
+
+    realtimeChannel = supabase.channel('jay-repair-tracking-live');
+    tables.forEach(table => {
+      realtimeChannel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        () => scheduleRealtimeRefresh()
+      );
+    });
+
+    realtimeChannel.subscribe(status => {
+      if (!$('syncStatus')) return;
+      if (status === 'SUBSCRIBED') {
+        $('syncStatus').textContent = '● Live sync';
+        $('syncStatus').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 text-emerald-300';
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        $('syncStatus').textContent = '● Polling / Manual refresh';
+        $('syncStatus').className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 text-amber-300';
+      }
+    });
+  }
+
+  async function unsubscribeRealtime() {
+    if (refreshTimer) {
+      clearTimeout(refreshTimer);
+      refreshTimer = null;
+    }
+    if (realtimeChannel) {
+      await supabase.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+  }
+
+  async function refreshAll() {
+    const [
+      ticketsRes,
+      suppliersRes,
+      screensRes,
+      techniciansRes,
+      jobsRes,
+      financeRes,
+      warrantyRes,
+      commissionsRes,
+      screenUnitsRes
+    ] = await Promise.all([
+      supabase.from('tickets').select('*').order('created_at', { ascending: false }),
+      supabase.from('suppliers').select('*').order('name', { ascending: true }),
+      supabase.from('screen_purchases').select('*').order('purchase_date', { ascending: false }),
+      supabase.from('technicians').select('*').order('full_name', { ascending: true }),
+      supabase.from('technician_jobs').select('*').order('created_at', { ascending: false }),
+      supabase.from('finance_entries').select('*').order('entry_date', { ascending: false }),
+      supabase.from('warranty_claims').select('*').order('claim_date', { ascending: false }),
+      supabase.from('technician_commissions').select('*').order('repair_date', { ascending: false }),
+      supabase.from('screen_purchase_units').select('*').order('unit_number', { ascending: true })
+    ]);
+
+    const coreErrors = [
+      ticketsRes.error && `tickets: ${ticketsRes.error.message}`,
+      suppliersRes.error && `suppliers: ${suppliersRes.error.message}`,
+      screensRes.error && `screen_purchases: ${screensRes.error.message}`,
+      techniciansRes.error && `technicians: ${techniciansRes.error.message}`,
+      jobsRes.error && `technician_jobs: ${jobsRes.error.message}`,
+      financeRes.error && `finance_entries: ${financeRes.error.message}`,
+      warrantyRes.error && `warranty_claims: ${warrantyRes.error.message}`
+    ].filter(Boolean);
+
+    if (coreErrors.length) {
+      notice('Database error: ' + coreErrors.join(' | '), true);
+    }
+
+    cache = {
+      tickets: ticketsRes.data || [],
+      suppliers: suppliersRes.data || [],
+      screens: screensRes.data || [],
+      screenUnits: screenUnitsRes.error ? [] : (screenUnitsRes.data || []),
+      technicians: techniciansRes.data || [],
+      jobs: jobsRes.data || [],
+      finance: financeRes.data || [],
+      warranty: warrantyRes.data || [],
+      commissions: commissionsRes.error ? [] : (commissionsRes.data || [])
+    };
+
+    renderAll();
+  }
+
+  function parseFinanceEntry(f) {
+    let cost = 0, charged = 0, deviceType = f.category || 'Repair';
+    if (f.description && f.description.includes('Cost: R')) {
+      const parts = f.description.split(' | ');
+      parts.forEach(p => {
+        if (p.startsWith('Device: ')) deviceType = p.replace('Device: ', '');
+        if (p.startsWith('Cost: R')) cost = Number(p.replace('Cost: R', '')) || 0;
+        if (p.startsWith('Charged: R')) charged = Number(p.replace('Charged: R', '')) || 0;
+      });
+    } else {
+      if (f.entry_type === 'income') charged = Number(f.amount || 0);
+      else cost = Number(f.amount || 0);
+    }
+    const profit = charged - cost;
+    return { cost, charged, profit, deviceType };
+  }
+
+  function getSupplierScreenSummary(supplierId) {
+    const purchases = cache.screens.filter(s => String(s.supplier_id) === String(supplierId));
+    const totalQty = purchases.reduce((sum, p) => sum + Number(p.quantity || 0), 0);
+    const avgQuality = purchases.length
+      ? (purchases.reduce((sum, p) => sum + Number(p.quality_rating || 5), 0) / purchases.length)
+      : null;
+
+    const priceCounts = {};
+    purchases.forEach(p => {
+      const label = p.price_rating || 'Fair price';
+      priceCounts[label] = (priceCounts[label] || 0) + 1;
+    });
+
+    const topPrice = Object.entries(priceCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    return { purchases, totalQty, avgQuality, topPrice };
+  }
+
+  function openSupplierScreensModal(supplierId) {
+    const supplier = cache.suppliers.find(s => String(s.id) === String(supplierId));
+    if (!supplier) return;
+
+    const { purchases, totalQty, avgQuality, topPrice } = getSupplierScreenSummary(supplierId);
+
+    $('supplierScreensTitle').textContent = `📱 Screens from ${supplier.name}`;
+    $('supplierScreensSubtitle').textContent = supplier.business_name
+      ? `${supplier.business_name}${supplier.location ? ' · ' + supplier.location : ''}`
+      : (supplier.location || 'Supplier screen history & ratings');
+
+    $('supplierScreensTotalQty').textContent = `${totalQty} screen${totalQty === 1 ? '' : 's'}`;
+    $('supplierScreensAvgStars').textContent = avgQuality !== null
+      ? `${'⭐'.repeat(Math.round(avgQuality))} (${avgQuality.toFixed(1)}/5)`
+      : 'No ratings yet';
+    $('supplierScreensPriceSummary').textContent = topPrice || 'No price rating yet';
+
+    $('supplierScreensRows').innerHTML = purchases.length
+      ? purchases.map(p => {
+          const total = p.total_cost ?? (Number(p.quantity || 0) * Number(p.unit_cost || 0));
+          const priceTag = p.price_rating || 'Fair price';
+          return `<tr>
+            <td>${esc(p.purchase_date || '—')}</td>
+            <td><b>${esc(p.screen_model)}</b></td>
+            <td>${esc(p.brand_condition || 'Not recorded')}</td>
+            <td>${esc(formatStars(p.quality_rating))}</td>
+            <td><span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${priceBadgeClass(priceTag)}">${esc(priceTag)}</span></td>
+            <td>${esc(p.quantity)}</td>
+            <td>${money(p.unit_cost)}</td>
+            <td class="font-bold">${money(total)}</td>
+          </tr>`;
+        }).join('')
+      : '<tr><td colspan="8" class="text-slate-400">No screens recorded from this supplier yet.</td></tr>';
+
+    $('supplierScreensModal').classList.remove('hidden');
+  }
+
+  $('closeSupplierScreensBtn').addEventListener('click', () => $('supplierScreensModal').classList.add('hidden'));
+  $('supplierScreensModal').addEventListener('click', e => {
+    if (e.target === $('supplierScreensModal')) $('supplierScreensModal').classList.add('hidden');
+  });
+
+  function formatExecBadge(staff) {
+    if (staff.is_ceo) {
+      return '<span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 border border-amber-200">👑 CEO</span>';
+    }
+    if (staff.is_cfo) {
+      return '<span class="inline-block rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-900 border border-purple-200">💎 CFO</span>';
+    }
+    return '<span class="text-slate-400 text-xs">Standard</span>';
+  }
+
+  function renderAll() {
+    $('kpiRepairs').textContent = cache.tickets.length;
+    $('kpiTechs').textContent = cache.technicians.length;
+
+    const overviewType = $('overviewFilterType')?.value || 'month';
+    const overviewMonth = $('overviewFilterMonth')?.value || new Date().toISOString().slice(0, 7);
+    const overviewYear = $('overviewFilterYear')?.value || String(new Date().getFullYear());
+
+    let overviewFinance = cache.finance;
+    if (overviewType === 'month') {
+      overviewFinance = cache.finance.filter(f => String(f.entry_date || '').slice(0, 7) === overviewMonth);
+    } else if (overviewType === 'year') {
+      overviewFinance = cache.finance.filter(f => String(f.entry_date || '').slice(0, 4) === overviewYear);
+    }
+
+    let ovCharged = 0, ovCost = 0, ovProfit = 0;
+    overviewFinance.forEach(f => {
+      const parsed = parseFinanceEntry(f);
+      ovCharged += parsed.charged;
+      ovCost += parsed.cost;
+      ovProfit += parsed.profit;
+    });
+
+    $('kpiRevenue').textContent = money(ovCharged);
+    $('kpiExpenses').textContent = money(ovCost);
+    $('overviewProfit').textContent = money(ovProfit);
+
+    const finType = $('financeFilterType')?.value || 'month';
+    const finMonth = $('financeFilterMonth')?.value || new Date().toISOString().slice(0, 7);
+    const finYear = $('financeFilterYear')?.value || String(new Date().getFullYear());
+
+    let filteredFinanceEntries = cache.finance;
+    if (finType === 'month') {
+      filteredFinanceEntries = cache.finance.filter(f => String(f.entry_date || '').slice(0, 7) === finMonth);
+    } else if (finType === 'year') {
+      filteredFinanceEntries = cache.finance.filter(f => String(f.entry_date || '').slice(0, 4) === finYear);
+    }
+
+    let finTotalCharged = 0, finTotalCost = 0, finTotalProfit = 0;
+    filteredFinanceEntries.forEach(f => {
+      const parsed = parseFinanceEntry(f);
+      finTotalCharged += parsed.charged;
+      finTotalCost += parsed.cost;
+      finTotalProfit += parsed.profit;
+    });
+
+    $('financeIncome').textContent = money(finTotalCharged);
+    $('financeExpense').textContent = money(finTotalCost);
+    $('financeNet').textContent = money(finTotalProfit);
+    $('financeNet').className = 'stat ' + (finTotalProfit >= 0 ? 'text-emerald-600' : 'text-red-600');
+
+    rows('financeRows', filteredFinanceEntries.map(f => {
+      const parsed = parseFinanceEntry(f);
+      return `<tr>
+        <td>${esc(f.entry_date)}</td>
+        <td><b>${esc(parsed.deviceType)}</b></td>
+        <td>${money(parsed.cost)}</td>
+        <td class="font-bold text-sky-700">${money(parsed.charged)}</td>
+        <td class="font-bold ${parsed.profit >= 0 ? 'text-emerald-600' : 'text-red-600'}">${money(parsed.profit)}</td>
+        <td>${esc(f.description || '—')}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="finance" data-id="${esc(f.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="finance_entries" data-id="${esc(f.id)}" data-name="${esc(parsed.deviceType)} sale">🗑 Delete</button>
+        </td>
+      </tr>`;
+    }).join(''));
+
+    const now = new Date();
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const profitForPeriod = (start, end) => cache.finance.reduce((sum, entry) => {
+      const date = entry.entry_date ? new Date(entry.entry_date + 'T00:00:00') : null;
+      if (!date || Number.isNaN(date.getTime()) || date < start || date >= end) return sum;
+      return sum + parseFinanceEntry(entry).profit;
+    }, 0);
+    const currentMonthProfit = profitForPeriod(currentMonthStart, new Date(now.getFullYear(), now.getMonth() + 1, 1));
+    const previousMonthProfit = profitForPeriod(previousMonthStart, currentMonthStart);
+
+    const comparison = $('profitComparison');
+    const comparisonBadge = $('profitComparisonBadge');
+    const comparisonDetail = $('profitComparisonDetail');
+    if (previousMonthProfit === 0) {
+      comparison.textContent = currentMonthProfit === 0 ? 'No profit movement recorded yet' : 'New profit recorded this month';
+      comparisonBadge.textContent = 'No previous-month baseline';
+      comparisonBadge.className = 'rounded-full px-3 py-1 text-xs font-bold bg-slate-100 text-slate-700';
+      comparisonDetail.textContent = `This month: ${money(currentMonthProfit)} · Last month: ${money(previousMonthProfit)}. A percentage comparison is unavailable because last month’s recorded profit was R0.`;
+    } else {
+      const change = ((currentMonthProfit - previousMonthProfit) / Math.abs(previousMonthProfit)) * 100;
+      const better = currentMonthProfit > previousMonthProfit;
+      const same = currentMonthProfit === previousMonthProfit;
+      comparison.textContent = same ? 'Same profit as last month' : `${better ? 'Better' : 'Worse'} by ${Math.abs(change).toFixed(1)}%`;
+      comparisonBadge.textContent = same ? 'No change' : (better ? '↑ Improved' : '↓ Declined');
+      comparisonBadge.className = 'rounded-full px-3 py-1 text-xs font-bold ' + (same ? 'bg-slate-100 text-slate-700' : (better ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'));
+      comparisonDetail.textContent = `This month: ${money(currentMonthProfit)} · Last month: ${money(previousMonthProfit)} · Difference: ${money(currentMonthProfit - previousMonthProfit)}.`;
+    }
+
+    const availableTechs = cache.technicians.filter(t => (t.active === true || t.active === 'true' || t.active === 1) && isAssignableTechnician(t));
+    $('availableTechCount').textContent = `${availableTechs.length} available`;
+    $('availableTechnicians').innerHTML = availableTechs.length
+      ? availableTechs.map(t => `<div class="flex items-center justify-between gap-3 py-2 border-b last:border-0"><div><strong>${esc(t.full_name)}</strong> ${formatExecBadge(t)}<div class="text-xs text-slate-500">${esc(t.specialty || 'General repairs')}</div></div><span class="text-xs font-bold text-emerald-700 bg-emerald-50 rounded-full px-3 py-1">Available</span></div>`).join('')
+      : '<p class="text-slate-500">No technicians are currently marked active.</p>';
+
+    const registeredAdmins = cache.technicians.filter(t => (t.active === true || t.active === 'true' || t.active === 1) && isAdminStaff(t));
+    $('availableAdminCount').textContent = `${registeredAdmins.length} registered`;
+    $('registeredAdministrators').innerHTML = registeredAdmins.length
+      ? registeredAdmins.map(a => `<div class="flex items-center justify-between gap-3 py-2 border-b last:border-0"><div><strong>${esc(a.full_name)}</strong> ${formatExecBadge(a)}<p class="text-xs text-slate-500 mt-0.5">${esc(a.specialty || 'System administrator')}</p></div><span class="text-xs font-bold text-sky-800 bg-sky-50 rounded-full px-3 py-1">Active Admin</span></div>`).join('')
+      : '<div class="py-2"><p class="text-xs text-slate-500 font-semibold">ADMINISTRATOR</p><p class="text-xl font-extrabold mt-1">Tatohatsi Seshoka</p><p class="text-sm text-slate-500 mt-1">Jay Repair Shop</p></div>';
+
+    $('recentRepairs').innerHTML = cache.tickets.slice(0, 6).map(t =>
+      `<div class="py-2 border-b last:border-0">
+        <b>${esc(t.ticket_id || 'Ticket')}</b> · ${esc(t.device || 'Device not specified')}
+        <div class="text-xs text-slate-500">${esc(t.status || 'Received')} · ${esc(t.phone || '')}</div>
+      </div>`
+    ).join('') || 'No repair tickets added yet.';
+
+    rows('repairRows', cache.tickets.map(t =>
+      `<tr>
+        <td><b>${esc(t.ticket_id)}</b></td>
+        <td>${esc(t.phone)}</td>
+        <td>${esc(t.device)}</td>
+        <td>${isRepairSuccessful(t.status) ? `<span class="text-emerald-700 font-bold">${esc(t.status)}</span>` : esc(t.status)}</td>
+        <td>${esc(t.details)}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="ticket" data-id="${esc(t.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="tickets" data-id="${esc(t.id)}" data-name="${esc(t.ticket_id)}">🗑 Delete</button>
+        </td>
+      </tr>`
+    ).join(''));
+
+    const statusFilter = $('bookingStatusFilter')?.value || 'ALL';
+    const filteredBookings = statusFilter === 'ALL'
+      ? cache.tickets
+      : cache.tickets.filter(t => (t.status || 'Received') === statusFilter);
+
+    rows('bookingRows', filteredBookings.map(t =>
+      `<tr>
+        <td><b>${esc(t.ticket_id)}</b></td>
+        <td>${esc(t.phone)}</td>
+        <td>${esc(t.device)}</td>
+        <td>${esc(t.status)}</td>
+        <td>${esc(t.details)}</td>
+        <td>${esc(t.created_at ? new Date(t.created_at).toLocaleString() : '')}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="ticket" data-id="${esc(t.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="tickets" data-id="${esc(t.id)}" data-name="${esc(t.ticket_id)}">🗑 Delete</button>
+        </td>
+      </tr>`
+    ).join(''));
+
+    rows('supplierRows', cache.suppliers.map(s => {
+      const { totalQty, avgQuality, topPrice } = getSupplierScreenSummary(s.id);
+      const summaryLine = totalQty > 0
+        ? `<div class="text-[11px] text-slate-600 mt-1">${avgQuality !== null ? '⭐'.repeat(Math.round(avgQuality)) + ` (${avgQuality.toFixed(1)})` : ''}${topPrice ? ` · ${esc(topPrice)}` : ''}</div>`
+        : `<div class="text-[11px] text-slate-400 mt-1">No screens yet</div>`;
+      return `<tr>
+        <td><b>${esc(s.name)}</b></td>
+        <td>${esc(s.business_name || '—')}</td>
+        <td>
+          <button type="button" class="btn-sm bg-sky-100 hover:bg-sky-200 text-sky-900" data-open-supplier-screens="${esc(s.id)}">📱 ${totalQty} screen${totalQty === 1 ? '' : 's'}</button>
+          ${summaryLine}
+        </td>
+        <td>${esc(s.location || '—')}</td>
+        <td>${s.website ? `<a href="${esc(s.website)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">Visit website</a>` : '—'}</td>
+        <td>${esc(s.contact_person)}</td>
+        <td>${esc(s.phone)}</td>
+        <td>${esc(s.email)}</td>
+        <td>${esc(s.notes)}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="supplier" data-id="${esc(s.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="suppliers" data-id="${esc(s.id)}" data-name="${esc(s.name)}">🗑 Delete</button>
+        </td>
+      </tr>`;
+    }).join(''));
+
+    $('screenSupplier').innerHTML = '<option value="">Supplier (optional)</option>' +
+      cache.suppliers.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+
+    rows('screenRows', cache.screens.map(s => {
+      const sup = cache.suppliers.find(x => x.id === s.supplier_id);
+      const total = s.total_cost ?? (Number(s.quantity) * Number(s.unit_cost));
+      const units = cache.screenUnits.filter(u => String(u.purchase_id) === String(s.id));
+      const used = units.filter(u => u.usage_status === 'Used').length;
+      const available = units.filter(u => u.usage_status !== 'Used').length;
+      const stock = units.length
+        ? `<span class="text-emerald-700 font-semibold">${available} available</span> · <span class="text-amber-700 font-semibold">${used} used</span><div class="text-xs text-slate-500">${units.length} of ${Number(s.quantity)||0} tracked</div>`
+        : `<span class="text-slate-400">Not set up yet</span>`;
+
+      const stars = '⭐'.repeat(Math.max(1, Math.min(5, Number(s.quality_rating || 5))));
+      const priceTag = s.price_rating || 'Fair price';
+
+      return `<tr>
+        <td>${esc(s.purchase_date)}</td>
+        <td><b>${esc(s.screen_model)}</b></td>
+        <td>${esc(s.brand_condition || 'Brand new')}</td>
+        <td>
+          <div class="text-xs font-semibold">${stars}</div>
+          <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold mt-0.5 ${priceBadgeClass(priceTag)}">${esc(priceTag)}</span>
+        </td>
+        <td>${esc(sup?.name || '—')}</td>
+        <td>${esc(s.quantity)}</td>
+        <td>${money(s.unit_cost)}</td>
+        <td>${money(total)}</td>
+        <td>${stock}</td>
+        <td>${esc(s.reference)}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-800" data-manage-screen-units="${esc(s.id)}">📦 Manage units</button>
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="screen" data-id="${esc(s.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="screen_purchases" data-id="${esc(s.id)}" data-name="${esc(s.screen_model)}">🗑 Delete</button>
+        </td></tr>`;
+    }).join(''));
+
+    const assignableTechs = cache.technicians.filter(isAssignableTechnician);
+    const adminStaff = cache.technicians.filter(isAdminStaff);
+
+    $('jobTechnician').innerHTML = '<option value="">Choose technician</option>' +
+      assignableTechs.map(t => `<option value="${esc(t.id)}">${esc(t.full_name)}</option>`).join('');
+
+    if ($('jobAssignerAdmin')) {
+      $('jobAssignerAdmin').innerHTML = '<option value="">Assigning Admin (10% of profit on success)</option>' +
+        adminStaff.map(a => `<option value="${esc(a.id)}">${esc(a.full_name)}</option>`).join('');
+    }
+
+    rows('technicianRows', cache.technicians.map(t => {
+      const role = getTechRole(t);
+      const earnedEntries = cache.commissions.map(c => {
+        const split = getCommissionSplit(c);
+        if (!split.successful) return null;
+        if (String(c.technician_id) === String(t.id) && split.techShare > 0) {
+          return { ticket: c.ticket_id, amount: split.techShare, tag: '25% profit' };
+        }
+        if (c.assigner_admin_id && String(c.assigner_admin_id) === String(t.id) && split.adminShare > 0) {
+          return { ticket: c.ticket_id, amount: split.adminShare, tag: '10% profit pocket' };
+        }
+        return null;
+      }).filter(Boolean);
+
+      const totalEarnedForStaff = earnedEntries.reduce((sum, item) => sum + item.amount, 0);
+      const perJob = earnedEntries.length
+        ? `<div class="space-y-1">${earnedEntries.map(item => `<div class="whitespace-nowrap"><strong>${esc(item.ticket)}</strong>: <span class="font-semibold text-emerald-700">${money(item.amount)}</span> <span class="text-xs text-slate-400">(${esc(item.tag)})</span></div>`).join('')}</div>`
+        : '<span class="text-slate-400">No successful earnings yet</span>';
+
+      return `<tr>
+        <td><b>${esc(t.full_name)}</b></td>
+        <td><span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${role === 'Admin' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-700'}">${esc(role)}</span></td>
+        <td>${formatExecBadge(t)}</td>
+        <td>${esc(t.specialty)}</td>
+        <td>${esc(t.phone)}</td>
+        <td>${cache.jobs.filter(j => String(j.technician_id) === String(t.id)).length}</td>
+        <td>${perJob}</td>
+        <td class="font-bold text-emerald-700">${money(totalEarnedForStaff)}</td>
+        <td>${t.active ? 'Yes' : 'No'}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="technician" data-id="${esc(t.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="technicians" data-id="${esc(t.id)}" data-name="${esc(t.full_name)}">🗑 Delete</button>
+        </td>
+      </tr>`;
+    }).join(''));
+
+    rows('jobRows', cache.jobs.map(j => {
+      const parsed = parseJobNote(j.work_note);
+      const admin = cache.technicians.find(t => String(t.id) === String(parsed.assignerId));
+      return `<tr>
+        <td><b>${esc(j.ticket_id)}</b></td>
+        <td>${esc(cache.technicians.find(t => t.id === j.technician_id)?.full_name || 'Unknown')}</td>
+        <td>${admin ? `<span class="inline-block rounded-full bg-purple-100 text-purple-900 px-2.5 py-0.5 text-xs font-bold">${esc(admin.full_name)} (10% profit)</span>` : '<span class="text-slate-400">—</span>'}</td>
+        <td>${esc(parsed.cleanNote)}</td>
+        <td>${esc(j.created_at ? new Date(j.created_at).toLocaleDateString() : '')}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="job" data-id="${esc(j.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="technician_jobs" data-id="${esc(j.id)}" data-name="${esc(j.ticket_id)}">🗑 Delete</button>
+        </td>
+      </tr>`;
+    }).join(''));
+
+    rows('warrantyRows', cache.warranty.map(w =>
+      `<tr>
+        <td>${esc(w.claim_date)}</td>
+        <td><b>${esc(w.customer_name)}</b></td>
+        <td>${esc(w.phone)}</td>
+        <td>${esc(w.device)}</td>
+        <td>${esc(w.ticket_id)}</td>
+        <td>${esc(w.status)}</td>
+        <td>${esc(w.issue)}</td>
+        <td class="space-x-1">
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800" data-edit-type="warranty" data-id="${esc(w.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="warranty_claims" data-id="${esc(w.id)}" data-name="${esc(w.customer_name)}">🗑 Delete</button>
+        </td>
+      </tr>`
+    ).join(''));
+
+    $('commissionTicket').innerHTML = '<option value="">Choose repair ticket</option>' +
+      cache.tickets.map(t => `<option value="${esc(t.ticket_id)}">${esc(t.ticket_id)} · ${esc(t.device || 'Device')} (${esc(t.status || 'Received')})</option>`).join('');
+    $('commissionTechnician').innerHTML = '<option value="">Choose technician</option>' +
+      assignableTechs.filter(t => t.active !== false).map(t => `<option value="${esc(t.id)}">${esc(t.full_name)}</option>`).join('');
+    if ($('commissionAssignerAdmin')) {
+      $('commissionAssignerAdmin').innerHTML = '<option value="">Choose assigning Admin (optional)</option>' +
+        adminStaff.filter(a => a.active !== false).map(a => `<option value="${esc(a.id)}">${esc(a.full_name)}</option>`).join('');
+    }
+
+    const totalEarnedAll = cache.commissions.reduce((n, c) => n + getCommissionSplit(c).totalShare, 0);
+    const totalTechShareAll = cache.commissions.reduce((n, c) => n + getCommissionSplit(c).techShare, 0);
+    const totalAdminShareAll = cache.commissions.reduce((n, c) => n + getCommissionSplit(c).adminShare, 0);
+    const totalPaidAll = cache.commissions.filter(c => c.payment_status === 'paid').reduce((n, c) => n + getCommissionSplit(c).totalShare, 0);
+
+    $('techTotalEarned').textContent = money(totalEarnedAll);
+    if ($('techShareTotal')) $('techShareTotal').textContent = money(totalTechShareAll);
+    if ($('adminPocketTotal')) $('adminPocketTotal').textContent = money(totalAdminShareAll);
+    $('techOutstanding').textContent = money(totalEarnedAll - totalPaidAll);
+    $('techTotalPaid').textContent = money(totalPaidAll);
+
+    rows('commissionRows', cache.commissions.map(c => {
+      const tech = cache.technicians.find(t => String(t.id) === String(c.technician_id));
+      const admin = cache.technicians.find(t => String(t.id) === String(c.assigner_admin_id));
+      const split = getCommissionSplit(c);
+
+      const outcomeBadge = split.successful
+        ? `<span class="inline-block rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">${esc(split.statusLabel)}</span>`
+        : `<span class="inline-block rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-xs font-bold">${esc(split.statusLabel)} (No payout)</span>`;
+
+      const markPaidBtn = c.payment_status === 'paid'
+        ? `<span class="text-xs text-slate-500">${esc(c.paid_at ? new Date(c.paid_at).toLocaleDateString() : 'Paid')}</span>`
+        : (split.successful
+            ? `<button type="button" class="btn-sm bg-emerald-600 text-white hover:bg-emerald-500" data-mark-commission-paid="${esc(c.id)}">Mark paid</button>`
+            : `<span class="text-xs text-slate-400">Awaiting success</span>`);
+
+      return `<tr>
+        <td>${esc(c.repair_date)}</td>
+        <td><b>${esc(c.ticket_id)}</b></td>
+        <td>${outcomeBadge}</td>
+        <td>${esc(tech?.full_name || 'Unknown')}</td>
+        <td>${admin ? `<span class="text-purple-800 font-semibold">${esc(admin.full_name)}</span>` : '<span class="text-slate-400">—</span>'}</td>
+        <td>${money(split.paidAmount)}</td>
+        <td>${money(split.partsCost)}</td>
+        <td class="font-bold text-slate-900">${money(split.profit)}</td>
+        <td class="font-bold text-sky-700">${money(split.techShare)}</td>
+        <td class="font-bold text-purple-700">${money(split.adminShare)}</td>
+        <td>${c.payment_status === 'paid' ? '<span class="text-emerald-700 font-bold">Paid</span>' : (split.successful ? '<span class="text-amber-700 font-bold">Outstanding</span>' : '<span class="text-slate-400">Not earned</span>')}</td>
+        <td class="space-x-1 flex items-center">
+          ${markPaidBtn}
+          <button type="button" class="btn-sm bg-slate-200 hover:bg-slate-300 text-slate-800 ml-1" data-edit-type="commission" data-id="${esc(c.id)}">✏️ Edit</button>
+          <button type="button" class="btn-sm bg-red-100 hover:bg-red-200 text-red-700" data-del-table="technician_commissions" data-id="${esc(c.id)}" data-name="Commission for ticket ${esc(c.ticket_id)}">🗑 Delete</button>
+        </td>
+      </tr>`;
+    }).join(''));
+
+    const years = Array.from(new Set([
+      new Date().getFullYear(),
+      ...cache.finance.map(f => Number(String(f.entry_date || '').slice(0, 4))).filter(Boolean),
+      ...cache.commissions.map(c => Number(String(c.repair_date || '').slice(0, 4))).filter(Boolean)
+    ])).sort((a,b)=>b-a);
+
+    const priorYear = $('commissionYear').value;
+    $('commissionYear').innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    $('commissionYear').value = years.includes(Number(priorYear)) ? priorYear : String(new Date().getFullYear());
+
+    const priorOverviewYear = $('overviewFilterYear').value;
+    $('overviewFilterYear').innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    $('overviewFilterYear').value = years.includes(Number(priorOverviewYear)) ? priorOverviewYear : String(new Date().getFullYear());
+
+    const priorFinYear = $('financeFilterYear').value;
+    $('financeFilterYear').innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+    $('financeFilterYear').value = years.includes(Number(priorFinYear)) ? priorFinYear : String(new Date().getFullYear());
+
+    updateCommissionPreview();
+    renderCommissionSummary();
+    setDefaultDates();
+    bindRowActions();
+  }
+
+  $('overviewFilterType')?.addEventListener('change', () => {
+    const val = $('overviewFilterType').value;
+    $('overviewFilterMonth').classList.toggle('hidden', val !== 'month');
+    $('overviewFilterYear').classList.toggle('hidden', val !== 'year');
+    renderAll();
+  });
+  $('overviewFilterMonth')?.addEventListener('change', renderAll);
+  $('overviewFilterYear')?.addEventListener('change', renderAll);
+
+  $('financeFilterType')?.addEventListener('change', () => {
+    const val = $('financeFilterType').value;
+    $('financeFilterMonth').classList.toggle('hidden', val !== 'month');
+    $('financeFilterYear').classList.toggle('hidden', val !== 'year');
+    renderAll();
+  });
+  $('financeFilterMonth')?.addEventListener('change', renderAll);
+  $('financeFilterYear')?.addEventListener('change', renderAll);
+
+  $('bookingStatusFilter')?.addEventListener('change', renderAll);
+
+  function renderCommissionSummary() {
+    const type = $('commissionPeriodType').value;
+    const monthValue = $('commissionPeriod').value || new Date().toISOString().slice(0,7);
+    const yearValue = type === 'year' ? $('commissionYear').value : monthValue.slice(0,4);
+    const selected = cache.commissions.filter(c => type === 'year'
+      ? String(c.repair_date || '').slice(0,4) === yearValue
+      : String(c.repair_date || '').slice(0,7) === monthValue);
+
+    const totalEarned = selected.reduce((n, c) => n + getCommissionSplit(c).totalShare, 0);
+    const totalPaid = selected.filter(c => c.payment_status === 'paid').reduce((n, c) => n + getCommissionSplit(c).totalShare, 0);
+    $('periodEarned').textContent = money(totalEarned);
+    $('periodPaid').textContent = money(totalPaid);
+    $('periodOwed').textContent = money(totalEarned - totalPaid);
+
+    rows('commissionSummaryRows', cache.technicians.map(staff => {
+      const role = getTechRole(staff);
+      let count = 0;
+      let earnedAmt = 0;
+      let paidAmt = 0;
+
+      selected.forEach(c => {
+        const split = getCommissionSplit(c);
+        if (!split.successful) return;
+        const isTechMatch = String(c.technician_id) === String(staff.id) && split.techShare > 0;
+        const isAdminMatch = c.assigner_admin_id && String(c.assigner_admin_id) === String(staff.id) && split.adminShare > 0;
+        const share = isTechMatch ? split.techShare : (isAdminMatch ? split.adminShare : 0);
+        if (share > 0) {
+          count += 1;
+          earnedAmt += share;
+          if (c.payment_status === 'paid') paidAmt += share;
+        }
+      });
+
+      return `<tr>
+        <td><b>${esc(staff.full_name)}</b></td>
+        <td><span class="inline-block rounded-full px-2 py-0.5 text-xs font-bold ${role === 'Admin' ? 'bg-purple-100 text-purple-900' : 'bg-sky-100 text-sky-900'}">${esc(role === 'Admin' ? 'Admin (10% profit pocket)' : 'Technician (25% profit)')}</span></td>
+        <td>${count}</td>
+        <td class="font-bold text-emerald-700">${money(earnedAmt)}</td>
+        <td>${money(paidAmt)}</td>
+        <td class="font-bold">${money(earnedAmt - paidAmt)}</td>
+      </tr>`;
+    }).join(''));
+  }
+
+  function showView(name) {
+    const selectedView = $('view-' + name);
+    if (!selectedView) return;
+
+    document.querySelectorAll('#appShell .view').forEach(view => {
+      view.hidden = true;
+      view.classList.add('hidden');
+      view.setAttribute('aria-hidden', 'true');
+    });
+
+    selectedView.hidden = false;
+    selectedView.classList.remove('hidden');
+    selectedView.setAttribute('aria-hidden', 'false');
+
+    document.querySelectorAll('#sideNav .navbtn').forEach(button => {
+      const isSelected = button.dataset.view === name;
+      button.classList.toggle('active', isSelected);
+      button.setAttribute('aria-current', isSelected ? 'page' : 'false');
+    });
+
+    $('notice').classList.add('hidden');
+    setDefaultDates(selectedView);
+  }
+
+  const managementMenu = $('managementMenu');
+  const menuToggle = $('menuToggle');
+
+  function setManagementMenu(open) {
+    managementMenu.classList.toggle('hidden', !open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+    menuToggle.setAttribute('aria-label', open ? 'Close management menu' : 'Open management menu');
+  }
+
+  menuToggle.addEventListener('click', () => {
+    setManagementMenu(managementMenu.classList.contains('hidden'));
+  });
+
+  $('menuClose').addEventListener('click', () => setManagementMenu(false));
+
+  document.querySelectorAll('#sideNav .navbtn').forEach(button => {
+    button.addEventListener('click', () => {
+      showView(button.dataset.view);
+      setManagementMenu(false);
+    });
+  });
+
+  document.addEventListener('click', event => {
+    if (!managementMenu.classList.contains('hidden') &&
+        !managementMenu.contains(event.target) &&
+        !menuToggle.contains(event.target)) {
+      setManagementMenu(false);
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setManagementMenu(false);
+  });
+
+  async function showApp() {
+    $('loginPanel').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    $('logoutBtn').classList.remove('hidden');
+    $('syncStatus')?.classList.remove('hidden');
+    setDefaultDates();
+    await refreshAll();
+    subscribeRealtime();
+  }
+
+  $('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('loginPassword').value !== OWNER_PASSWORD) {
+      $('loginMessage').textContent = 'Incorrect password. Please try again.';
+      return;
+    }
+    sessionStorage.setItem('jayRepairTrackingUnlocked', 'yes');
+    $('loginMessage').textContent = '';
+    showApp();
+  });
+
+  $('logoutBtn').addEventListener('click', async () => {
+    await unsubscribeRealtime();
+    sessionStorage.removeItem('jayRepairTrackingUnlocked');
+    $('appShell').classList.add('hidden');
+    $('logoutBtn').classList.add('hidden');
+    $('syncStatus')?.classList.add('hidden');
+    $('loginPanel').classList.remove('hidden');
+    $('loginPassword').value = '';
+  });
+
+  function bindInsert(formId, table, mapper = v => v) {
+    $(formId).addEventListener('submit', async e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const btn = form.querySelector('button[type="submit"]');
+      const origText = btn?.textContent;
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+      try {
+        const payload = mapper(Object.fromEntries(new FormData(form).entries()));
+        const { error } = await supabase.from(table).insert(payload);
+        if (error) {
+          notice(`Failed to save record (${table}): ${error.message}`, true);
+          return;
+        }
+
+        form.reset();
+        setDefaultDates(form);
+        updateProfitCalc();
+        notice('Record successfully saved to Supabase.');
+        await refreshAll();
+      } catch (err) {
+        notice(`Unexpected error saving record: ${err?.message || err}`, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+      }
+    });
+  }
+
+  bindInsert('ticketForm', 'tickets');
+  bindInsert('supplierForm', 'suppliers');
+
+  $('screenForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    try {
+      const v = Object.fromEntries(new FormData(form).entries());
+      const quantity = Math.max(1, Number(v.quantity || 1));
+
+      const payload = {
+        screen_model: v.screen_model.trim(),
+        brand_condition: v.brand_condition || 'Brand new',
+        quantity,
+        unit_cost: Number(v.unit_cost),
+        quality_rating: Number(v.quality_rating || 5),
+        price_rating: v.price_rating || 'Fair price',
+        purchase_date: v.purchase_date || isoToday(),
+        reference: (v.reference || '').trim(),
+        supplier_id: v.supplier_id || null
+      };
+
+      const { data: purchase, error } = await supabase.from('screen_purchases').insert(payload).select().single();
+
+      if (error) {
+        notice('Failed to save screen purchase: ' + error.message, true);
+        return;
+      }
+
+      const units = Array.from({ length: quantity }, (_, i) => ({
+        purchase_id: purchase.id, unit_number: i + 1, usage_status: 'Not used'
+      }));
+
+      const { error: unitError } = await supabase.from('screen_purchase_units').upsert(units, {
+        onConflict: 'purchase_id,unit_number', ignoreDuplicates: true
+      });
+
+      form.reset();
+      setDefaultDates(form);
+      if (unitError) notice('Purchase saved. Run the SQL script in Supabase to enable unit tracking: ' + unitError.message, true);
+      else notice('Screen purchase saved with Quality & Price ratings synced to Supabase.');
+      await refreshAll();
+    } catch (err) {
+      notice('Unexpected error saving screen purchase: ' + (err?.message || err), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+  });
+
+  $('technicianForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    try {
+      const v = Object.fromEntries(new FormData(form).entries());
+      const role = v.role === 'Admin' ? 'Admin' : 'Technician';
+      const title = v.executive_title || 'none';
+
+      const payload = {
+        full_name: v.full_name.trim(),
+        phone: (v.phone || '').trim(),
+        specialty: (v.specialty || '').trim(),
+        role,
+        is_ceo: title === 'ceo',
+        is_cfo: title === 'cfo',
+        active: v.active === 'true'
+      };
+
+      const { error } = await saveTechnicianWithRole(payload);
+      if (error) {
+        notice('Failed to save staff member: ' + error.message, true);
+        return;
+      }
+
+      form.reset();
+      notice(`Saved as ${role}${payload.is_ceo ? ' · CEO' : ''}${payload.is_cfo ? ' · CFO' : ''}.`);
+      await refreshAll();
+    } catch (err) {
+      notice('Unexpected error saving staff member: ' + (err?.message || err), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+  });
+
+  bindInsert('financeForm', 'finance_entries', v => {
+    const cost = Number(v.cost_price || 0);
+    const charged = Number(v.charged_price || 0);
+    const profit = charged - cost;
+    const notes = v.description ? ` | Note: ${v.description}` : '';
+    return {
+      entry_type: 'income',
+      category: v.device_type,
+      amount: profit,
+      entry_date: v.entry_date || isoToday(),
+      description: `Device: ${v.device_type} | Cost: R${cost} | Charged: R${charged} | Profit: R${profit}${notes}`
+    };
+  });
+  bindInsert('warrantyForm', 'warranty_claims', v => ({ ...v, claim_date: v.claim_date || isoToday(), ticket_id: v.ticket_id || null }));
+
+  $('jobForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    try {
+      const v = Object.fromEntries(new FormData(form).entries());
+      const payload = {
+        ticket_id: String(v.ticket_id || '').trim(),
+        technician_id: v.technician_id,
+        work_note: encodeJobNote(v.assigned_by_id, v.work_note)
+      };
+      const { error } = await supabase.from('technician_jobs').insert(payload);
+      if (error) {
+        notice(`Failed to save technician assignment: ${error.message}`, true);
+        return;
+      }
+      form.reset();
+      notice('Technician assignment saved.');
+      await refreshAll();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+  });
+
+  $('commissionForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    try {
+      const v = Object.fromEntries(new FormData(form).entries());
+      const paidAmount = Number(v.repair_amount);
+      const partsCost = Math.max(0, Number(v.parts_cost || 0));
+      if (!v.ticket_id) { notice('Choose a repair ticket first.', true); return; }
+      if (!v.technician_id) { notice('Choose a technician first.', true); return; }
+      if (!(paidAmount > 0)) { notice('Enter the amount paid by the customer greater than zero.', true); return; }
+
+      const profit = Math.max(0, Number((paidAmount - partsCost).toFixed(2)));
+      const outcome = v.repair_outcome || 'Complete';
+      const successful = isRepairSuccessful(outcome);
+      const tech25 = successful ? Number((profit * 0.25).toFixed(2)) : 0;
+      const admin10 = (successful && v.assigner_admin_id) ? Number((profit * 0.10).toFixed(2)) : 0;
+
+      const payload = {
+        ticket_id: String(v.ticket_id),
+        technician_id: String(v.technician_id),
+        assigner_admin_id: v.assigner_admin_id || null,
+        repair_amount: paidAmount,
+        commission_rate: 25,
+        commission_amount: Number((tech25 + admin10).toFixed(2)),
+        repair_date: v.repair_date || isoToday(),
+        payment_status: 'unpaid',
+        payment_note: `${outcome} [Parts:${partsCost}]`
+      };
+
+      const { error } = await supabase.from('technician_commissions').insert(payload);
+      if (error) {
+        notice(`Could not save payout record: ${error.message}`, true);
+        return;
+      }
+
+      form.reset();
+      setDefaultDates(form);
+      updateCommissionPreview();
+      notice(successful
+        ? `Saved payout from ${money(profit)} profit (${money(paidAmount)} paid − ${money(partsCost)} parts): ${money(tech25)} (25% tech)${admin10 > 0 ? ` + ${money(admin10)} (10% Admin pocket)` : ''}.`
+        : `Saved repair record as "${outcome}" (R0.00 payout until successful).`);
+      await refreshAll();
+    } catch (err) {
+      notice('Unexpected error saving payout record: ' + (err?.message || err), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+  });
+
+  $('commissionPeriodType').addEventListener('change', () => {
+    const yearly = $('commissionPeriodType').value === 'year';
+    $('commissionPeriod').classList.toggle('hidden', yearly);
+    $('commissionYear').classList.toggle('hidden', !yearly);
+    renderCommissionSummary();
+  });
+  $('commissionPeriod').addEventListener('change', renderCommissionSummary);
+  $('commissionYear').addEventListener('change', renderCommissionSummary);
+  $('commissionRows').addEventListener('click', async e => {
+    const button = e.target.closest('[data-mark-commission-paid]');
+    if (!button) return;
+    const id = button.dataset.markCommissionPaid;
+    if (!confirm('Confirm that this technician & assigner payout has actually been paid?')) return;
+    const { error } = await supabase.from('technician_commissions')
+      .update({ payment_status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
+    if (error) { notice('Could not update payout status: ' + error.message, true); return; }
+    notice('Payout marked as paid.');
+    await refreshAll();
+  });
+
+  let activeEditContext = null;
+
+  function openEditModal(type, id) {
+    const form = $('editModalForm');
+    activeEditContext = { type, id };
+
+    if (type === 'ticket') {
+      const item = cache.tickets.find(x => String(x.id) === String(id) || String(x.ticket_id) === String(id));
+      if (!item) return;
+      $('editModalTitle').textContent = `✏️ Edit repair ticket (${item.ticket_id})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Ticket ID<input class="field mt-1" name="ticket_id" value="${esc(item.ticket_id)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Customer phone<input class="field mt-1" name="phone" value="${esc(item.phone || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Device / model<input class="field mt-1" name="device" value="${esc(item.device || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Status (Complete unlocks 25% tech & 10% admin of profit)
+          <select class="field mt-1" name="status">
+            ${['Received','In Progress','Waiting for Parts','Complete'].map(s => `<option ${item.status===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Details<textarea class="field mt-1" name="details" rows="2">${esc(item.details || '')}</textarea></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save ticket changes</button>
+      `;
+    } else if (type === 'commission') {
+      const item = cache.commissions.find(x => String(x.id) === String(id));
+      if (!item) return;
+      const assignable = cache.technicians.filter(isAssignableTechnician);
+      const admins = cache.technicians.filter(isAdminStaff);
+      const resolved = resolveCommissionOutcome(item);
+      $('editModalTitle').textContent = `✏️ Edit repair payout (${item.ticket_id})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Repair ticket<input class="field mt-1" name="ticket_id" value="${esc(item.ticket_id)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Assigned technician (25% of profit on success)
+          <select class="field mt-1" name="technician_id" required>
+            ${assignable.map(t => `<option value="${esc(t.id)}" ${String(item.technician_id)===String(t.id)?'selected':''}>${esc(t.full_name)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Assigner Admin (10% of profit pocket on success)
+          <select class="field mt-1" name="assigner_admin_id">
+            <option value="">None</option>
+            ${admins.map(a => `<option value="${esc(a.id)}" ${String(item.assigner_admin_id)===String(a.id)?'selected':''}>${esc(a.full_name)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Repair outcome
+          <select class="field mt-1" name="repair_outcome">
+            ${['Complete','In Progress','Waiting for Parts','Received','Unsuccessful'].map(s => `<option value="${s}" ${resolved.label===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Amount paid by customer (R)<input class="field mt-1" name="repair_amount" type="number" step=".01" value="${esc(item.repair_amount)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Parts / screen cost used (R)<input class="field mt-1" name="parts_cost" type="number" min="0" step=".01" value="${esc(resolved.partsCost)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Completion date<input class="field mt-1" name="repair_date" type="date" value="${esc(item.repair_date || '')}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Payment status
+          <select class="field mt-1" name="payment_status">
+            <option value="unpaid" ${item.payment_status!=='paid'?'selected':''}>Outstanding / Unpaid</option>
+            <option value="paid" ${item.payment_status==='paid'?'selected':''}>Paid</option>
+          </select>
+        </label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save payout changes</button>
+      `;
+    } else if (type === 'supplier') {
+      const item = cache.suppliers.find(x => String(x.id) === String(id));
+      if (!item) return;
+      $('editModalTitle').textContent = `✏️ Edit supplier (${item.name})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Supplier / company name<input class="field mt-1" name="name" value="${esc(item.name)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Business / trading name<input class="field mt-1" name="business_name" value="${esc(item.business_name || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Business location<input class="field mt-1" name="location" value="${esc(item.location || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Website link<input class="field mt-1" name="website" type="url" value="${esc(item.website || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Contact person<input class="field mt-1" name="contact_person" value="${esc(item.contact_person || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Phone<input class="field mt-1" name="phone" value="${esc(item.phone || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Email<input class="field mt-1" name="email" type="email" value="${esc(item.email || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Notes<textarea class="field mt-1" name="notes" rows="2">${esc(item.notes || '')}</textarea></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save supplier changes</button>
+      `;
+    } else if (type === 'screen') {
+      const item = cache.screens.find(x => String(x.id) === String(id));
+      if (!item) return;
+      $('editModalTitle').textContent = `✏️ Edit screen purchase (${item.screen_model})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Screen model<input class="field mt-1" name="screen_model" value="${esc(item.screen_model)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Screen condition
+          <select class="field mt-1" name="brand_condition">
+            <option value="Brand new" ${(item.brand_condition || 'Brand new') === 'Brand new' ? 'selected' : ''}>Brand new</option>
+            <option value="Not brand new" ${item.brand_condition === 'Not brand new' ? 'selected' : ''}>Not brand new</option>
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Screen quality rating
+          <select class="field mt-1" name="quality_rating">
+            <option value="5" ${Number(item.quality_rating || 5) === 5 ? 'selected' : ''}>⭐⭐⭐⭐⭐ Excellent quality</option>
+            <option value="4" ${Number(item.quality_rating) === 4 ? 'selected' : ''}>⭐⭐⭐⭐ Good quality</option>
+            <option value="3" ${Number(item.quality_rating) === 3 ? 'selected' : ''}>⭐⭐⭐ Average quality</option>
+            <option value="2" ${Number(item.quality_rating) === 2 ? 'selected' : ''}>⭐⭐ Low quality</option>
+            <option value="1" ${Number(item.quality_rating) === 1 ? 'selected' : ''}>⭐ Poor quality</option>
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Price level evaluation
+          <select class="field mt-1" name="price_rating">
+            <option value="Cheap" ${item.price_rating === 'Cheap' ? 'selected' : ''}>💰 Cheap</option>
+            <option value="Fair price" ${(item.price_rating || 'Fair price') === 'Fair price' ? 'selected' : ''}>⚖️ Fair price</option>
+            <option value="Expensive" ${item.price_rating === 'Expensive' ? 'selected' : ''}>💸 Expensive</option>
+            <option value="Overpriced" ${item.price_rating === 'Overpriced' ? 'selected' : ''}>🚨 Overpriced</option>
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Supplier
+          <select class="field mt-1" name="supplier_id">
+            <option value="">Supplier (optional)</option>
+            ${cache.suppliers.map(s => `<option value="${esc(s.id)}" ${String(item.supplier_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block text-xs font-bold text-slate-600">Quantity<input class="field mt-1" name="quantity" type="number" min="1" value="${esc(item.quantity)}" required></label>
+          <label class="block text-xs font-bold text-slate-600">Unit cost (R)<input class="field mt-1" name="unit_cost" type="number" min="0" step=".01" value="${esc(item.unit_cost)}" required></label>
+        </div>
+        <label class="block text-xs font-bold text-slate-600">Purchase date<input class="field mt-1" name="purchase_date" type="date" value="${esc(item.purchase_date || '')}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Reference<input class="field mt-1" name="reference" value="${esc(item.reference || '')}"></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save screen changes</button>
+      `;
+    } else if (type === 'technician') {
+      const item = cache.technicians.find(x => String(x.id) === String(id));
+      if (!item) return;
+      const currentRole = getTechRole(item);
+      const activeExecTitle = item.is_ceo ? 'ceo' : (item.is_cfo ? 'cfo' : 'none');
+      $('editModalTitle').textContent = `✏️ Edit staff member (${item.full_name})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Full name<input class="field mt-1" name="full_name" value="${esc(item.full_name)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Role
+          <select id="editStaffRole" class="field mt-1" name="role" required>
+            <option value="Technician" ${currentRole==='Technician'?'selected':''}>Technician</option>
+            <option value="Admin" ${currentRole==='Admin'?'selected':''}>Admin</option>
+          </select>
+        </label>
+        <div class="flex flex-col justify-center gap-2 my-2 bg-slate-50 p-3 rounded-lg border">
+          <span class="text-xs font-bold text-slate-700">Executive Title (Only 1 title per person):</span>
+          <div class="flex items-center gap-4 text-xs font-medium">
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="none" ${activeExecTitle==='none'?'checked':''} class="text-sky-600"> None (Standard)</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="ceo" ${activeExecTitle==='ceo'?'checked':''} class="text-sky-600"> 👑 CEO</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="executive_title" value="cfo" ${activeExecTitle==='cfo'?'checked':''} class="text-sky-600"> 💎 CFO</label>
+          </div>
+        </div>
+        <label class="block text-xs font-bold text-slate-600">Phone<input class="field mt-1" name="phone" value="${esc(item.phone || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Specialty<input class="field mt-1" name="specialty" value="${esc(item.specialty || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Active status
+          <select class="field mt-1" name="active">
+            <option value="true" ${item.active?'selected':''}>Active</option>
+            <option value="false" ${!item.active?'selected':''}>Inactive</option>
+          </select>
+        </label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save staff changes</button>
+      `;
+    } else if (type === 'job') {
+      const item = cache.jobs.find(x => String(x.id) === String(id));
+      if (!item) return;
+      const assignable = cache.technicians.filter(isAssignableTechnician);
+      const admins = cache.technicians.filter(isAdminStaff);
+      const parsed = parseJobNote(item.work_note);
+      $('editModalTitle').textContent = `✏️ Edit assignment (${item.ticket_id})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Ticket ID<input class="field mt-1" name="ticket_id" value="${esc(item.ticket_id)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Technician
+          <select class="field mt-1" name="technician_id" required>
+            ${assignable.map(t => `<option value="${esc(t.id)}" ${String(item.technician_id)===String(t.id)?'selected':''}>${esc(t.full_name)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Assigner Admin (10% of profit pocket on success)
+          <select class="field mt-1" name="assigned_by_id">
+            <option value="">None</option>
+            ${admins.map(a => `<option value="${esc(a.id)}" ${String(parsed.assignerId)===String(a.id)?'selected':''}>${esc(a.full_name)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Work note<input class="field mt-1" name="work_note" value="${esc(parsed.cleanNote)}"></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save assignment changes</button>
+      `;
+    } else if (type === 'finance') {
+      const item = cache.finance.find(x => String(x.id) === String(id));
+      if (!item) return;
+      const parsed = parseFinanceEntry(item);
+      $('editModalTitle').textContent = `✏️ Edit financial entry`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Device type
+          <select class="field mt-1" name="device_type" required>
+            <option ${parsed.deviceType==='Phone'?'selected':''}>Phone</option>
+            <option ${parsed.deviceType==='Laptop'?'selected':''}>Laptop</option>
+            <option ${parsed.deviceType==='Computer'?'selected':''}>Computer</option>
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Date<input class="field mt-1" name="entry_date" type="date" value="${esc(item.entry_date || '')}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Cost price (R)<input class="field mt-1" name="cost_price" type="number" min="0" step=".01" value="${esc(parsed.cost)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Money charged to customer (R)<input class="field mt-1" name="charged_price" type="number" min="0" step=".01" value="${esc(parsed.charged)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Description / note<input class="field mt-1" name="description" value="${esc(item.description || '')}"></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save financial changes</button>
+      `;
+    } else if (type === 'warranty') {
+      const item = cache.warranty.find(x => String(x.id) === String(id));
+      if (!item) return;
+      $('editModalTitle').textContent = `✏️ Edit warranty claim (${item.customer_name})`;
+      form.innerHTML = `
+        <label class="block text-xs font-bold text-slate-600">Customer name<input class="field mt-1" name="customer_name" value="${esc(item.customer_name)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Phone<input class="field mt-1" name="phone" value="${esc(item.phone)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Device<input class="field mt-1" name="device" value="${esc(item.device)}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Claim date<input class="field mt-1" name="claim_date" type="date" value="${esc(item.claim_date || '')}" required></label>
+        <label class="block text-xs font-bold text-slate-600">Related Ticket ID<input class="field mt-1" name="ticket_id" value="${esc(item.ticket_id || '')}"></label>
+        <label class="block text-xs font-bold text-slate-600">Status
+          <select class="field mt-1" name="status">
+            ${['New','Under Review','Approved','Rejected','Resolved'].map(s => `<option ${item.status===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Warranty issue<textarea class="field mt-1" name="issue" rows="2" required>${esc(item.issue || '')}</textarea></label>
+        <button class="btn w-full bg-sky-600 hover:bg-sky-500 text-white" type="submit">💾 Save warranty changes</button>
+      `;
+    }
+
+    $('editModal').classList.remove('hidden');
+  }
+
+  function closeEditModal() {
+    $('editModal').classList.add('hidden');
+    activeEditContext = null;
+  }
+
+  $('closeEditModalBtn').addEventListener('click', closeEditModal);
+  $('editModal').addEventListener('click', e => {
+    if (e.target === $('editModal')) closeEditModal();
+  });
+
+  $('editModalForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!activeEditContext) return;
+    const { type, id } = activeEditContext;
+    const form = e.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    try {
+      const v = Object.fromEntries(new FormData(form).entries());
+
+      let table = '', payload = {};
+
+      if (type === 'ticket') {
+        table = 'tickets';
+        payload = { ticket_id: v.ticket_id.trim(), phone: v.phone.trim(), device: v.device.trim(), status: v.status, details: v.details.trim() };
+      } else if (type === 'commission') {
+        table = 'technician_commissions';
+        const paidAmount = Number(v.repair_amount);
+        const partsCost = Math.max(0, Number(v.parts_cost || 0));
+        const profit = Math.max(0, Number((paidAmount - partsCost).toFixed(2)));
+        const outcome = v.repair_outcome || 'Complete';
+        const successful = isRepairSuccessful(outcome);
+        const tech25 = successful ? Number((profit * 0.25).toFixed(2)) : 0;
+        const admin10 = (successful && v.assigner_admin_id) ? Number((profit * 0.10).toFixed(2)) : 0;
+
+        payload = {
+          ticket_id: v.ticket_id.trim(),
+          technician_id: v.technician_id,
+          assigner_admin_id: v.assigner_admin_id || null,
+          repair_amount: paidAmount,
+          commission_rate: 25,
+          commission_amount: Number((tech25 + admin10).toFixed(2)),
+          repair_date: v.repair_date,
+          payment_status: v.payment_status,
+          payment_note: `${outcome} [Parts:${partsCost}]`,
+          paid_at: v.payment_status === 'paid' ? new Date().toISOString() : null
+        };
+      } else if (type === 'supplier') {
+        table = 'suppliers';
+        payload = { name: v.name.trim(), business_name: v.business_name.trim(), location: v.location.trim(), website: v.website.trim(), contact_person: v.contact_person.trim(), phone: v.phone.trim(), email: v.email.trim(), notes: v.notes.trim() };
+      } else if (type === 'screen') {
+        table = 'screen_purchases';
+        payload = {
+          screen_model: v.screen_model.trim(),
+          brand_condition: v.brand_condition || 'Brand new',
+          supplier_id: v.supplier_id || null,
+          quantity: Number(v.quantity),
+          unit_cost: Number(v.unit_cost),
+          quality_rating: Number(v.quality_rating || 5),
+          price_rating: v.price_rating || 'Fair price',
+          purchase_date: v.purchase_date,
+          reference: v.reference.trim()
+        };
+      } else if (type === 'technician') {
+        const role = v.role === 'Admin' ? 'Admin' : 'Technician';
+        const title = v.executive_title || 'none';
+        payload = {
+          full_name: v.full_name.trim(),
+          role,
+          is_ceo: title === 'ceo',
+          is_cfo: title === 'cfo',
+          phone: v.phone.trim(),
+          specialty: v.specialty.trim(),
+          active: v.active === 'true'
+        };
+        const { error } = await saveTechnicianWithRole(payload, id);
+        if (error) {
+          notice('Failed to update staff record: ' + error.message, true);
+          return;
+        }
+        closeEditModal();
+        notice('Staff record successfully updated.');
+        await refreshAll();
+        return;
+      } else if (type === 'job') {
+        table = 'technician_jobs';
+        payload = {
+          ticket_id: v.ticket_id.trim(),
+          technician_id: v.technician_id,
+          work_note: encodeJobNote(v.assigned_by_id, v.work_note)
+        };
+      } else if (type === 'finance') {
+        table = 'finance_entries';
+        const cost = Number(v.cost_price || 0);
+        const charged = Number(v.charged_price || 0);
+        const profit = charged - cost;
+        const notes = v.description ? ` | Note: ${v.description.trim()}` : '';
+        payload = {
+          entry_type: 'income',
+          category: v.device_type,
+          amount: profit,
+          entry_date: v.entry_date,
+          description: `Device: ${v.device_type} | Cost: R${cost} | Charged: R${charged} | Profit: R${profit}${notes}`
+        };
+      } else if (type === 'warranty') {
+        table = 'warranty_claims';
+        payload = { customer_name: v.customer_name.trim(), phone: v.phone.trim(), device: v.device.trim(), claim_date: v.claim_date, ticket_id: v.ticket_id.trim() || null, status: v.status, issue: v.issue.trim() };
+      }
+
+      const { error } = await supabase.from(table).update(payload).eq('id', id);
+      if (error) {
+        notice('Failed to update record: ' + error.message, true);
+        return;
+      }
+
+      closeEditModal();
+      notice('Record successfully updated.');
+      await refreshAll();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+  });
+
+  async function deleteRecord(table, id, name) {
+    if (!confirm(`Are you sure you want to delete "${name || 'this record'}"?`)) return;
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) {
+      notice('Failed to delete record: ' + error.message, true);
+      return;
+    }
+    notice('Record successfully deleted.');
+    await refreshAll();
+  }
+
+  let activeScreenPurchaseId = null;
+
+  function renderScreenUnitsModal() {
+    const purchase = cache.screens.find(s => String(s.id) === String(activeScreenPurchaseId));
+    if (!purchase) return;
+    const units = cache.screenUnits
+      .filter(u => String(u.purchase_id) === String(activeScreenPurchaseId))
+      .sort((a,b) => Number(a.unit_number) - Number(b.unit_number));
+    const used = units.filter(u => u.usage_status === 'Used').length;
+    $('screenUnitsSubtitle').textContent = `${purchase.screen_model} · Purchased quantity: ${purchase.quantity}`;
+    $('screenUnitsTotal').textContent = units.length;
+    $('screenUnitsAvailable').textContent = units.length - used;
+    $('screenUnitsUsed').textContent = used;
+    $('screenUnitRows').innerHTML = units.length ? units.map(u => `
+      <tr>
+        <td><strong>${esc(purchase.screen_model)} — Unit ${esc(u.unit_number)}</strong></td>
+        <td>${u.usage_status === 'Used'
+          ? '<span class="inline-block rounded-full bg-amber-100 px-3 py-1 text-amber-800 text-xs font-bold">Used / installed</span>'
+          : '<span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-emerald-800 text-xs font-bold">Not used / in stock</span>'}</td>
+        <td><select class="field min-w-40" data-screen-unit-status="${esc(u.id)}">
+          <option value="Not used" ${u.usage_status !== 'Used' ? 'selected' : ''}>Not used / in stock</option>
+          <option value="Used" ${u.usage_status === 'Used' ? 'selected' : ''}>Used / installed</option>
+        </select></td>
+      </tr>`).join('') : '<tr><td colspan="3" class="text-red-600">No individual units found. Run the supplied SQL setup, then refresh.</td></tr>';
+  }
+
+  async function openScreenUnits(purchaseId) {
+    activeScreenPurchaseId = purchaseId;
+    const { data, error } = await supabase.from('screen_purchase_units').select('*')
+      .eq('purchase_id', purchaseId).order('unit_number', { ascending: true });
+    if (error) {
+      notice('Could not load individual screens: ' + error.message, true);
+      return;
+    }
+    cache.screenUnits = [
+      ...cache.screenUnits.filter(u => String(u.purchase_id) !== String(purchaseId)),
+      ...(data || [])
+    ];
+    renderScreenUnitsModal();
+    $('screenUnitsModal').classList.remove('hidden');
+  }
+
+  $('closeScreenUnitsBtn').addEventListener('click', () => $('screenUnitsModal').classList.add('hidden'));
+  $('screenUnitsModal').addEventListener('click', e => {
+    if (e.target === $('screenUnitsModal')) $('screenUnitsModal').classList.add('hidden');
+  });
+  $('screenRows').addEventListener('click', e => {
+    const button = e.target.closest('[data-manage-screen-units]');
+    if (button) openScreenUnits(button.getAttribute('data-manage-screen-units'));
+  });
+  $('screenUnitRows').addEventListener('change', async e => {
+    const select = e.target.closest('[data-screen-unit-status]');
+    if (!select) return;
+    const unitId = select.getAttribute('data-screen-unit-status');
+    const { error } = await supabase.from('screen_purchase_units')
+      .update({ usage_status: select.value }).eq('id', unitId);
+    if (error) {
+      notice('Could not update screen status: ' + error.message, true);
+      return;
+    }
+    notice('Individual screen status updated.');
+    await refreshAll();
+    renderScreenUnitsModal();
+  });
+
+  function bindRowActions() {
+    document.querySelectorAll('[data-open-supplier-screens]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openSupplierScreensModal(btn.getAttribute('data-open-supplier-screens'));
+      });
+    });
+    document.querySelectorAll('[data-edit-type]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openEditModal(btn.getAttribute('data-edit-type'), btn.getAttribute('data-id'));
+      });
+    });
+    document.querySelectorAll('[data-del-table]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        deleteRecord(btn.getAttribute('data-del-table'), btn.getAttribute('data-id'), btn.getAttribute('data-name'));
+      });
+    });
+  }
+
+  const today = new Date();
+  const ymStr = today.toISOString().slice(0,7);
+  $('commissionPeriod').value = ymStr;
+  $('overviewFilterMonth').value = ymStr;
+  $('financeFilterMonth').value = ymStr;
+
+  const years = Array.from(new Set([today.getFullYear(), ...cache.commissions.map(c => Number(String(c.repair_date || '').slice(0,4))).filter(Boolean)]));
+  $('commissionYear').innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+  $('commissionYear').value = String(today.getFullYear());
+  setDefaultDates();
+
+  window.refreshAll = refreshAll;
+
+  if (sessionStorage.getItem('jayRepairTrackingUnlocked') === 'yes') {
+    showApp();
+  }
+</script>
+</body>
+</html>
